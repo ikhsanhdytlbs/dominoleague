@@ -122,6 +122,12 @@
     }
     @media (prefers-reduced-motion: reduce) { .app-sidebar { transition: none !important; } }
   </style>
+  <style id="modal-styles">
+    /* Isyarat saat mengetuk di luar pop-up: kotak bergetar sebentar (pop-up tidak ditutup) */
+    @keyframes modal-nudge { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-7px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-3px); } }
+    .modal-nudge { animation: modal-nudge .35s ease; }
+    @media (prefers-reduced-motion: reduce) { .modal-nudge { animation: none; outline: 3px solid #fbbf24; } }
+  </style>
   <style id="mvp-styles">
     /* Karakter MVP: melompat gembira, lengan melambai, konfeti jatuh */
     .mvp-svg { overflow: visible; }

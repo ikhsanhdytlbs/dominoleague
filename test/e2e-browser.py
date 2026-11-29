@@ -58,6 +58,31 @@ with sync_playwright() as p:
     paths = _re.findall(r'<path d="(M [^"]+)"', dash_html)
     t('dashboard (browser): grafik tren memakai titik nyata (angka valid)', bool(paths) and all(_re.fullmatch(r'[ML0-9. Z]+', x) for x in paths), paths[:1])
 
+    # ---------- pop-up: klik di luar kotak tidak menutup ----------
+    a.add_style_tag(content=".modal-backdrop{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.4)} .modal-backdrop>div{width:100%;max-width:420px;max-height:90vh;overflow:auto;background:#fff}")
+    a.evaluate("app.switchTab('input-game')")
+    a.evaluate("app.openInputMatchModal(app.state.sessions.find(s => s.status === 'active').session_id)")
+    a.wait_for_selector('#btn-submit-match', state='attached')
+    a.fill('#match-notes', 'catatan yang belum disimpan')
+    a.mouse.click(8, 8)  # di luar kotak
+    a.wait_for_timeout(60)
+    t('pop-up (browser): klik di luar kotak TIDAK menutup', a.evaluate("document.getElementById('modal-host').innerHTML.length > 0") and a.evaluate("document.getElementById('match-notes') !== null"))
+    t('pop-up (browser): isian yang belum disimpan tetap ada', a.input_value('#match-notes') == 'catatan yang belum disimpan')
+    t('pop-up (browser): kotak bergetar sebagai isyarat', a.evaluate("(() => { const b = document.querySelector('.modal-backdrop > div'); return b.classList.contains('modal-nudge') && getComputedStyle(b).animationName === 'modal-nudge'; })()"))
+    a.wait_for_timeout(520)
+    t('pop-up (browser): isyarat getar berhenti sendiri', a.evaluate("!document.querySelector('.modal-backdrop > div').classList.contains('modal-nudge')"))
+    a.mouse.click(1270, 890); a.mouse.click(8, 890); a.wait_for_timeout(60)
+    t('pop-up (browser): klik di sudut lain juga tidak menutup', a.evaluate("document.getElementById('match-notes') !== null") and a.input_value('#match-notes') == 'catatan yang belum disimpan')
+    a.keyboard.press('Escape'); a.wait_for_timeout(60)
+    t('pop-up (browser): tombol Esc tidak menutup', a.evaluate("document.getElementById('match-notes') !== null"))
+    seen = []
+    a.once('dialog', lambda d: (seen.append(d.type), d.dismiss()))  # hanya untuk dialog 'beforeunload' ini
+    a.evaluate("location.reload()"); a.wait_for_timeout(500)
+    t('pop-up (browser): memuat ulang halaman saat formulir terbuka meminta konfirmasi', 'beforeunload' in seen and a.evaluate("document.getElementById('match-notes') !== null"), seen)
+    a.click('#modal-host >> text=Batal'); a.wait_for_timeout(60)
+    t('pop-up (browser): tombol Batal menutup', a.evaluate("document.getElementById('modal-host').innerHTML.trim() === ''"))
+    a.evaluate("app.switchTab('dashboard')")
+
     # tulis lewat UI: tambah game
     a.evaluate("app.switchTab('input-game')")
     a.wait_for_timeout(300)

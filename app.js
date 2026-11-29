@@ -262,7 +262,6 @@ class DominoLeagueApp {
     const key = d => `<button type="button" onclick="app.pinKey('${d}')" class="w-16 h-16 mx-auto rounded-full text-2xl font-black text-domino-black hover:bg-amber-50 active:bg-amber-100">${d}</button>`;
     el.innerHTML = `
       <div class="w-full max-w-xs px-6 text-center">
-        <p class="text-4xl mb-2">🀄</p>
         <h2 class="text-xl font-black text-domino-black">Masukkan PIN</h2>
         <p class="text-xs text-amber-800 mb-6">Gunakan PIN pemain Anda</p>
         <div id="pin-dots" class="flex justify-center gap-3 h-4 mb-2"></div>
@@ -863,9 +862,22 @@ class DominoLeagueApp {
       });
     }
 
+    // Pop-up (formulir, konfirmasi, dll) hanya ditutup oleh tombolnya sendiri (X, Batal, Tutup, Simpan).
+    // Mengetuk/mengklik di luar kotak TIDAK menutupnya, supaya isian yang belum disimpan tidak hilang.
     document.addEventListener('click', (e) => {
-      if (e.target.classList.contains('modal-backdrop') || e.target.closest('[data-close-modal]')) {
+      if (e.target.closest('[data-close-modal]')) {
         this.closeModal();
+      } else if (e.target.classList.contains('modal-backdrop')) {
+        this.nudgeModal(e.target);
+      }
+    });
+
+    // Peringatan bila halaman akan ditutup/dimuat ulang (mis. tarik-untuk-segarkan di HP) saat ada formulir yang terbuka
+    window.addEventListener('beforeunload', (e) => {
+      const modalHost = document.getElementById('modal-host');
+      if (modalHost && typeof modalHost.querySelector === 'function' && modalHost.querySelector('form')) {
+        e.preventDefault();
+        e.returnValue = '';
       }
     });
 
@@ -3047,6 +3059,16 @@ ${domAxis}
   showModal(html) {
     const modalHost = document.getElementById('modal-host');
     if (modalHost) modalHost.innerHTML = html;
+  }
+
+  // Isyarat singkat (kotak bergetar) bahwa klik di luar tidak menutup pop-up
+  nudgeModal(backdrop) {
+    const box = backdrop && backdrop.firstElementChild;
+    if (!box || !box.classList) return;
+    box.classList.remove('modal-nudge');
+    void box.offsetWidth; // memulai ulang animasi bila diketuk beruntun
+    box.classList.add('modal-nudge');
+    setTimeout(() => box.classList.remove('modal-nudge'), 400);
   }
 
   closeModal() {

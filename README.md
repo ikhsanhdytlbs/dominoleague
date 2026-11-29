@@ -129,6 +129,9 @@ Sheet yang dibuat otomatis: `01_Dashboard_Leaderboard`, `02_Data_Pemain`, `03_Da
    * Kartu **Aktivitas** menghitung game per **lokasi nongkrong**: dua lokasi berarti dua batang, tiga lokasi tiga batang.
      Isi kolom **Lokasi** saat membuat atau mengubah sesi; penulisan berbeda huruf besar/kecil digabung. Selama belum ada
      lokasi, batangnya per sesi.
+   * **Pop-up tidak tertutup karena klik/ketukan di luar kotak** (formulir skor, sesi, pemain, PIN, dll). Hanya tombolnya
+     sendiri (X, Batal, Tutup, Simpan) yang menutup, supaya isian yang belum disimpan tidak hilang. Mengetuk di luar membuat
+     kotak bergetar sebentar sebagai isyarat. Memuat ulang atau menutup halaman saat formulir terbuka meminta konfirmasi browser.
    * **Menu samping** bisa disembunyikan: di HP menjadi laci yang dibuka dengan tombol ☰ (tutup dengan mengetuk latar gelap,
      Esc, atau memilih menu); di layar lebar tombol panah menyembunyikannya dan pilihan itu diingat.
    * Kartu **MVP Hari Ini** (dengan karakter domino yang melompat kegirangan) menampilkan pemain dengan skor terbaik
