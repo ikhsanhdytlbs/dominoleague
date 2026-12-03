@@ -1,0 +1,358 @@
+# Rangkuman Proyek Domino League (dokumen serah-terima)
+
+Dokumen ini merangkum seluruh proyek supaya bisa dilanjutkan dari akun atau percakapan lain tanpa kehilangan konteks. Isinya: tujuan, status terkini, arsitektur, aturan, keamanan, struktur file, cara menjalankan dan memasang, pengujian, keputusan desain, pelajaran dari masalah yang sudah terjadi, keterbatasan, dan pekerjaan lanjutan. Di bagian paling akhir ada teks siap tempel untuk membuka percakapan baru.
+
+Dokumen ini sengaja tidak memuat rahasia apa pun (kata sandi, token, kunci rahasia).
+
+---
+
+## 1. Ringkasan singkat
+
+Domino League adalah aplikasi web untuk mencatat skor sesi nongkrong permainan domino, menghitung klasemen dan statistik, memberi 8 penghargaan per season, menyimpan arsip season, dan mencetak sertifikat. Pemainnya berganti-ganti, jadi aplikasi dibuat agar siapa saja yang diizinkan bisa masuk dari HP atau komputer mana pun, dengan jejak perubahan yang jelas dan perlindungan terhadap kecurangan atau salah ketik.
+
+Fitur utama:
+
+- Kotak "Pemuncak Domino Champion" di header sudah dihapus (permintaan pemilik); pemuncak tetap tampil di kartu Dominasi Klasemen pada Dashboard.
+- Layar PIN dibuat besar (tombol angka 80 px, titik PIN besar, bisa digulir di layar pendek).
+- Dashboard dengan kartu Aktivitas (game per lokasi nongkrong), Dominasi Klasemen (pemuncak, tren), Rasio dan Efisiensi, Musim Aktif, serta MVP Hari Ini (karakter domino beranimasi).
+- Input skor cepat untuk HP: wajib 4 pemain berbeda per game, catat kalah, serta kejadian Ratus dan Ribu per pemain.
+- Data pemain, statistik dan rasio, Head to Head, 8 penghargaan, arsip season, riwayat perubahan, pengaturan dan sinkronisasi Google Sheets.
+- Login dengan PIN, persetujuan pemain untuk mengubah game lama, kata sandi paksa untuk keadaan darurat, konfirmasi "FINAL" untuk aksi besar.
+- Bisa dijalankan dengan dua cara: server Node sendiri, atau GitHub Pages ditambah Supabase tanpa server.
+
+Istilah yang tampil di layar: **Ratus** dan **Ribu** (dulu "Menyeratus" dan "Menyeribu"). Kode internal pada data tetap `S100` dan `S1000` supaya data lama tidak rusak. Kata "Gaple" sudah dihapus dari seluruh tampilan dan dokumen; yang dipakai adalah "Domino".
+
+---
+
+## 2. Konteks pemilik dan preferensi kerja
+
+- Pemilik proyek berbahasa Indonesia dan ketua liga. Semua komunikasi, teks aplikasi, dan dokumen berbahasa Indonesia.
+- Latar teknis: pemula. Membutuhkan petunjuk klik demi klik dengan nama menu yang tepat, dan penjelasan istilah. Antarmuka GitHub yang dipakai berbahasa Inggris, jadi sebut padanan Inggrisnya.
+- Lingkungan: Windows. Terminal yang dipakai Command Prompt. Node.js v26 terpasang. Folder lokal proyek berada di jalur yang mengandung spasi (`C:\Users\Laptop Ikhsan\Downloads\domino-league`). Hal ini pernah menimbulkan bug (lihat bagian 12). Berkas diunggah ke GitHub lewat antarmuka web (Upload files), bukan git di terminal.
+- Pemilik pernah meminta gaya jawaban sangat ringkas (perintah `/caveman`). Itu pengaturan sesi percakapan, bukan bagian proyek.
+- Kebiasaan yang disukai: perubahan dikemas sebagai satu berkas ZIP (`domino-league.zip`) yang dikirim ulang setiap ada perubahan, lalu pemilik mengunggah isinya ke GitHub.
+- Perhatian pemilik: kecurangan antar pemain, data yang tidak hilang saat belum disimpan, tampilan yang rapi di HP, dan kemudahan memasang.
+
+---
+
+## 3. Status terkini
+
+Identitas deployment (bukan rahasia):
+
+- Akun GitHub: `ikhsanhdytlbs`
+- Alamat tampilan (asal CORS): `https://ikhsanhdytlbs.github.io`
+- Proyek Supabase (ref): `grnpghbjoyzslrgrwqfn`
+- Alamat API aplikasi: `https://grnpghbjoyzslrgrwqfn.supabase.co/functions/v1/api`
+  (bukan alamat `.../rest/v1/` yang tampil di dashboard Supabase; itu database langsung dan tidak dipakai aplikasi)
+
+Yang sudah berjalan dan terbukti:
+
+- Tabel dibuat lewat SQL Editor Supabase. Edge Function `api` ter-deploy lewat workflow GitHub. Tampilan tayang di GitHub Pages.
+- Uji asap (`scripts/smoke-test.mjs`) terhadap deployment asli: 18 lulus, 0 gagal. Mencakup fungsi hidup, CORS dari asal Pages, login PIN, pembacaan dan penulisan data, dan bahwa kunci publik tidak bisa membaca atau menulis keempat tabel (RLS terkunci).
+- Data mulai kosong (rahasia `INITIAL_DATA=real`), dengan 10 pemain bawaan. Kata sandi paksa aktif.
+- Dashboard dengan data asli sudah dilihat pemilik di situs yang tayang (chip akun menampilkan nama pemain yang login).
+
+Yang belum dikonfirmasi pemilik (tanyakan saat melanjutkan):
+
+- Apakah ZIP terbaru (perbaikan pop-up, ikon 🀄 dihapus, dashboard dari data, lokasi sesi, menu samping) sudah diunggah dan kedua workflow berjalan hijau.
+- Apakah workflow "Jaga proyek Supabase tetap aktif" sudah dijalankan sekali dan hijau.
+- Apakah Unduh Cadangan sudah dicoba dan filenya tersimpan di luar Supabase.
+- Apakah semua pemain sudah mengganti PIN bawaan. Selama belum, siapa pun yang menemukan alamat situs bisa masuk sebagai pemain mana pun dengan `0001` sampai `0010`.
+- Uji di HP sungguhan (tampilan dengan Tailwind, laci menu, dan sentuhan) belum pernah dilihat pengembang; hanya pemilik yang bisa memeriksa.
+
+Catatan keamanan kredensial: kata sandi paksa pernah diketik di percakapan sebelumnya. Bila percakapan atau dokumen akan dibagikan, ganti nilai rahasia `FORCE_PASSWORD` di Supabase. Kunci `sb_publishable_...` yang pernah terlihat di tangkapan layar memang publik dan aman. Kunci rahasia (`sb_secret_...`, `service_role`) tidak pernah dibagikan dan tidak boleh.
+
+---
+
+## 4. Arsitektur
+
+Dua cara menjalankan, memakai kode aturan yang sama (`engine/engine.js`):
+
+Cara A, server Node: `server.cjs` melayani file tampilan dan API di satu alamat. Data di `database.json`, cadangan bergilir di folder `backups/`. Sesi login dan pembatas percobaan disimpan di memori (hilang saat server restart).
+
+Cara B, tanpa server (dipakai produksi): tampilan statis di GitHub Pages memanggil Supabase Edge Function `api` (alamat lain, lintas-origin dengan CORS). Fungsi memakai kunci rahasia untuk membaca dan menulis Postgres lewat REST (PostgREST). Sesi login dan pembatas disimpan di tabel Postgres karena fungsi tidak punya memori tetap.
+
+Alur permintaan: browser, lalu `X-Session` (token) pada setiap panggilan, lalu `engine.handle(req)` dengan `store` (file atau Supabase), lalu balasan JSON.
+
+Prinsip penting:
+
+- **Satu mesin aturan.** Semua aturan ada di `engine/engine.js`. Penyimpanan diabstraksikan lewat objek `store` (`store-file.js`, `store-supabase.js`). Mesin dibuat per permintaan (tidak ada keadaan bersama antar permintaan).
+- **Server adalah satu-satunya sumber kebenaran.** Klien tidak memutasi data sendiri; semua perubahan lewat `POST command`, dan klien mengganti state-nya dengan state dari balasan.
+- **Data = satu dokumen JSON** (satu baris di tabel `league_state`). Bersamaan dikendalikan dengan kunci optimistik (compare-and-swap pada kolom `rev`); bila bentrok, perintah diulang dari data terbaru (maksimal 5 kali).
+- **Supabase hanya penyimpan.** SQL hanya membuat tabel dan menguncinya. Tidak ada logika di SQL.
+- Tampilan (`app.js`) satu berkas JavaScript modul tanpa build. Tailwind dimuat dari CDN saat dibuka (butuh internet).
+
+Pembaruan tampilan di klien: polling `GET state?rev=...` tiap 4 detik (server sendiri) atau 15 detik (Supabase, hemat kuota), hanya saat tab terlihat. Bila revisi tidak berubah server membalas `{unchanged:true}`. Render ulang ditunda selama ada pop-up atau kolom isian yang sedang dipakai.
+
+---
+
+## 5. Aturan liga dan statistik
+
+Pencatatan:
+
+- Satu game = tepat 4 pemain berbeda. Untuk tiap pemain bisa dicatat jumlah kalah, Ratus, dan Ribu pada game itu.
+- Sesi nongkrong punya: ID (`SESxxx`), tanggal, label, lokasi (opsional), catatan, dan status `active` atau `closed`. Game hanya bisa ditambah ke sesi aktif.
+- Season: satu season aktif pada satu waktu. Finalisasi mengunci season dan menyimpan snapshot hasil (juara, 8 penghargaan). Season terkunci tidak bisa ditambah, diubah, atau dihapus isinya. Bisa dibuka kembali (snapshot dihapus). Season baru memakai pemain yang sama dengan statistik mulai dari nol.
+
+Statistik per pemain pada satu season:
+
+- Total game, total sesi, total kalah, total Ratus, total Ribu, dan rasio per 100 game: Ratus Rate, Ribu Rate, Loss Rate.
+- **Performance Index (PI)** = (Persentil Ratus + Persentil Ribu + (100 − Persentil Loss)) / 3. Persentil dihitung di antara pemain yang memenuhi syarat (minimal `min_games_champion` = 10 game). Bila hanya satu pemain memenuhi syarat, PI bernilai 50 tanpa pembanding; dashboard menampilkan "—" untuk kasus itu. Bila belum ada yang memenuhi syarat, PI bernilai 0 dan dashboard menjelaskan progresnya (misalnya "baru 4 dari 10 game").
+
+Pengaturan bawaan (`DEFAULT_SETTINGS`): `min_games_champion` 10, `min_games_rates` 10, `min_sessions_worst_record` 3, `min_games_consistent` 10, `min_sessions_consistent` 3, `auto_sync_sheets` false, `sheets_webhook_url` kosong. Yang bisa diubah dari layar: tiga ambang batas (champion, worst record, consistent sessions), webhook, auto-sync.
+
+8 penghargaan season (kriteria sesuai kode `calculateSeasonAwards`):
+
+1. Domino Champion: PI tertinggi, minimal 10 game. Hanya diberikan bila minimal 2 pemain memenuhi syarat.
+2. Ratus Master: Ratus Rate tertinggi (minimal 10 game).
+3. Ribu Master: Ribu Rate tertinggi (minimal 10 game).
+4. Most Unlucky Player: total kalah kumulatif tertinggi (minimal 10 game).
+5. Worst Record: kalah terbanyak dalam satu sesi (minimal 3 sesi).
+6. Lowest Performance: **Loss Rate tertinggi** (kalah per game; minimal 10 game). Ini bukan PI terendah.
+7. Most Active Player: total game terbanyak, tanpa syarat minimal.
+8. Most Consistent Player: standar deviasi indeks performa antar-sesi terkecil (minimal 10 game dan 3 sesi).
+
+Penghargaan bisa memiliki beberapa pemenang bila nilainya sama. Sertifikat digital siap cetak tersedia per penghargaan; datanya diambil dari hitungan, bukan dari atribut HTML.
+
+**MVP Hari Ini** (kartu dashboard): hari yang dinilai adalah hari ini bila sudah ada game, kalau belum hari terbaru yang punya game (judul kartu memakai tanggalnya dan menyatakan "belum ada game hari ini"). Skor memakai rumus PI yang sama, tetapi hanya dari game pada hari itu. Pemain harus memainkan minimal 3 game hari itu (atau sebanyak game terbanyak bila lebih sedikit). Seri diputus oleh kalah paling sedikit, lalu Ratus plus Ribu terbanyak, lalu game terbanyak, lalu nama. Karakter domino melompat bersorak; tertidur bila belum ada game. Animasi mati bila perangkat memilih "kurangi gerakan".
+
+**Kartu Aktivitas**: satu batang per lokasi nongkrong (nama lokasi digabung tanpa membedakan huruf besar kecil dan spasi ganda). Bila belum ada sesi yang punya lokasi, satu batang per sesi. Sesi lama tanpa lokasi yang masih kosong tidak jadi batang bila sudah ada lokasi lain; yang berisi game tampil sebagai "Tanpa lokasi". Maksimal 7 batang terbaru.
+
+**Kartu Dominasi Klasemen**: empat keadaan (kosong, progres, satu pemain, bertingkat) murni dari data; tren PI pemuncak per sesi hanya digambar bila ada minimal 2 titik nyata. Kartu **Rasio** menampilkan "—" bila belum ada game.
+
+---
+
+## 6. Keamanan dan aturan akses
+
+Login:
+
+- Setiap orang masuk dengan PIN pada setiap pembukaan (token disimpan di `sessionStorage`, berlaku 12 jam, hilang saat tab ditutup, ada tombol Keluar).
+- PIN bawaan: 4 angka dari nomor Player ID (`PL01` = `0001`, `PL02` = `0002`, `PL10` = `0010`). Pemain baru otomatis dapat PIN bawaan dari ID-nya (ditampilkan saat ditambahkan).
+- PIN sendiri: 5 atau 6 angka, unik antar pemain (sehingga tidak pernah bentrok dengan PIN bawaan). Diubah lewat chip nama di kanan atas, Ubah PIN. Setelah diganti, PIN bawaan tidak berlaku lagi untuk pemain itu.
+- Lupa PIN: ketua liga mereset lewat form pemain, memakai kata sandi paksa; PIN kembali ke bawaan.
+- PIN disimpan sebagai HMAC-SHA256 dengan rahasia server (bukan teks biasa). Pemain tidak dapat login sebagai pemain yang tidak ada.
+- Pemain nonaktif saat ini **masih bisa login** (lihat bagian 13).
+
+Siapa boleh apa:
+
+| Aksi | Aturan |
+|---|---|
+| Lihat apa pun | Harus login |
+| Tambah game, buat sesi, ubah sesi, tambah atau ubah nama pemain, aktif/nonaktif pemain, ganti PIN sendiri | Pemain yang login; tercatat atas namanya |
+| Koreksi game yang baru dibuat | Pembuatnya, dalam 10 menit pertama |
+| Edit, hapus, atau pulihkan game lama | Usulan yang harus disahkan 1 pemain lain di game itu |
+| Edit atau hapus game tanpa pengesahan | Kata sandi paksa dan alasan wajib; tercatat sebagai PAKSA |
+| Hapus sesi kosong | Pemain yang login |
+| Hapus sesi berisi game | Hanya kata sandi paksa dan alasan; menghapus sesi dan semua game di dalamnya; backup otomatis dibuat dulu |
+| Reset PIN, unduh cadangan JSON | Kata sandi paksa dan alasan |
+| Pengaturan sinkronisasi Google Sheets: saklar Auto-Sync, simpan URL webhook, Uji Koneksi, Sinkronkan Seluruh Data | Kata sandi paksa saja (tanpa alasan, tanpa FINAL); tercatat PAKSA di Riwayat untuk perubahan pengaturan |
+| Finalisasi, buka kunci season, reset ke data asli, muat demo, impor data lama, ubah ambang batas minimal | Ketik "FINAL" (kalimat di kotak: Jika Anda yakin dengan perubahan, ketik "FINAL" di box bawah ini) |
+
+Detail pengesahan: pengusul tidak dapat mengesahkan usulannya sendiri (dikenali dari pemain yang login, bukan perangkat). Yang boleh mengesahkan hanya pemain yang ikut di game itu. Satu penolakan membatalkan usulan. Usulan kedaluwarsa setelah 48 jam. Bila game berubah sebelum disahkan (nomor revisi game berbeda) usulan menjadi "stale" dan harus diajukan ulang. Selama menunggu, statistik tidak berubah. Pemain lain harus mengesahkan dari akunnya sendiri (keluar lalu masuk dengan PIN pemain itu, atau dari HP-nya). Hanya satu usulan menunggu per game. Riwayat Perubahan mencatat siapa, kapan, apa, mode (langsung, koreksi cepat, usulan, suara, disetujui, paksa, admin), dan alasan; perubahan game bisa dikembalikan (undo) dengan tombol Kembalikan (undo sendiri melewati aturan yang sama).
+
+Perlindungan lain:
+
+- **Database dikunci:** RLS aktif tanpa kebijakan, dan hak akses `anon` dan `authenticated` dicabut. Hanya Edge Function (kunci rahasia) yang bisa mengakses tabel. Diverifikasi oleh smoke test.
+- **Pembatas percobaan** (per alamat IP kecuali disebut): login 12 kali salah mengunci 3 menit; kata sandi paksa 5 kali salah mengunci 5 menit; ganti PIN 5 kali salah mengunci 5 menit per pemain; perintah 240 per menit; sinkron Sheets 10 per menit.
+- **Pembersihan teks:** server membuang karakter `<`, `>`, `"`, backtick, `\` dan karakter kontrol dari nama, label, lokasi, catatan, dan alasan (apostrof dan `&` tetap boleh). Batas panjang: nama pemain 40, label sesi 80, lokasi 60, catatan 200, nama season 80, alasan 200. Berlaku juga pada data impor dan data yang sudah ada.
+- **Tombol sertifikat** tidak lagi menaruh nama di atribut `onclick`.
+- **URL webhook Google Sheets** disimpan di server, tidak dikirim ke klien (hanya penanda "tersimpan" dan 14 karakter terakhir), dan hanya boleh bertujuan ke `script.google.com` (https), termasuk saat mengikuti redirect.
+- **CORS** dibatasi ke asal pada `ALLOWED_ORIGIN`.
+- **Pop-up tidak menutup karena klik di luar kotak** (lihat bagian 8).
+
+---
+
+## 7. Model data, API, dan perintah
+
+Dokumen data (kolom `doc` pada `league_state`, atau `database.json`):
+
+- `schema` (3), `rev`, `is_demo`
+- `seasons`: `season_id` (`SSN-01` pada data kosong, `SSN-YYYY-Sn` pada season buatan), `season_name`, `start_date`, `end_date`, `status` (`active` atau `finalized`), `closed_at`
+- `players`: `player_id` (`PLxx`), `display_name`, `is_active`, `created_at`
+- `sessions`: `session_id`, `season_id`, `session_date`, `session_label`, `location`, `status`, `notes`
+- `matches`: `match_id` (`Mxxx`), `session_id`, `season_id`, `match_number`, `players` (4 ID), `played_at` (`YYYY-MM-DD HH:mm` pada zona waktu server), `notes`, `rev`, `created_at`, `created_by`, `created_by_player`, `updated_at`
+- `loss_events` (`Lxxx`: `player_id`, `loss_count`) dan `special_events` (`EVxxx`: `event_type` `S100` atau `S1000`, `quantity`), masing-masing menyimpan `player_name` untuk keperluan Sheets
+- `season_snapshots`, `proposals` (`PRxxx`), `audit_log` (`Axxxx`, maksimal 500, 100 terbaru dikirim ke klien), `settings`
+- `auth`: `secret` (kunci HMAC) dan `pins` (hanya PIN yang sudah diganti pemain, disimpan sebagai hash). **Tidak pernah dikirim ke klien.**
+
+Tabel Supabase (semua terkunci): `league_state` (satu baris `id = 1`, kolom `doc`, `rev`, `updated_at`), `league_backups` (40 terbaru), `app_sessions` (hash token, bukan token), `app_limits` (pembatas).
+
+Endpoint (Edge Function menentukan rute dari segmen terakhir alamat; server Node memakai `/api/...`):
+
+- `GET ping` (menyentuh database; dipakai workflow jaga-aktif)
+- `POST login` dengan `{pin}` memberi `{ok, token, player}`
+- `POST logout`
+- `GET state?rev=N` memberi state penuh, atau `{unchanged:true}`; butuh header `X-Session` (`Authorization: Bearer` diterima sebagai cadangan)
+- `POST command` dengan `{command, payload, mode?, password?, reason?, confirm?}`; balasan `{ok, data, state}`. Pada galat, balasan membawa `code` dan `error` (dan `state` terbaru). Kode yang sering: `AUTH`, `BAD_PIN`, `LOCKED`, `NEEDS_APPROVAL`, `NEED_FINAL`, `BAD_PASSWORD`, `FORCE_DISABLED`, `REASON_REQUIRED`, `SEASON_LOCKED`, `SESSION_HAS_GAMES`, `PENDING_EXISTS`, `SELF_VOTE`, `NOT_ELIGIBLE`, `ALREADY_VOTED`, `NOT_PENDING`, `SESSION_CLOSED`.
+
+Perintah (`COMMANDS`): `add_match`, `edit_match`, `delete_match`, `restore_match`, `vote`, `cancel_proposal`, `add_session`, `edit_session`, `delete_session`, `toggle_session`, `add_player`, `rename_player`, `toggle_player`, `change_pin`, `reset_pin`, `export_all`, `create_season`, `finalize_season`, `reopen_season`, `update_settings`, `reset_real`, `load_demo`, `import_legacy`. Ditambah `ping_sheets` dan `sync_sheets` (tanpa mengubah data; keduanya wajib `mode: force` dengan kata sandi). `update_settings` untuk kunci sinkronisasi (`auto_sync_sheets`, `sheets_webhook_url`) juga wajib `mode: force`; untuk ambang batas cukup `confirm: FINAL`. Kode galat baru: `BAD_MODE` bila mode paksa tidak dikirim.
+
+Mode pada perintah ubah game: `direct` (koreksi cepat pembuat), `propose` (usulan), `force` (kata sandi paksa).
+
+Cadangan: Node menyimpan 40 salinan di `backups/` (tiap aksi penting atau minimal tiap 5 menit). Supabase menyimpan 40 salinan di `league_backups` (tiap aksi penting, atau tiap revisi kelipatan 25). Salinan dibuat dari keadaan **sebelum** perubahan. Tombol Unduh Cadangan (Pengaturan) mengunduh JSON tanpa rahasia PIN; Pulihkan dari File Cadangan (ketik FINAL) memuat ulang dari file itu dan mereset PIN semua pemain ke bawaan. Pemulihan dari tabel `league_backups` lewat SQL Editor dijelaskan di `SUPABASE-GITHUB.md`.
+
+Google Sheets: skrip `google-apps-script.js` dipasang pemilik di spreadsheet sebagai Web App (Execute as Me, Anyone). Sheet yang dibuat: `01_Dashboard_Leaderboard`, `02_Data_Pemain`, `03_Data_Sesi`, `04_Input_Pertandingan`, `05_Detail_Kekalahan`, `06_Detail_Kejadian`, `09_Penghargaan_Season`. Jenis kejadian diterjemahkan menjadi Ratus dan Ribu saat ditulis ke Sheets. Kolom lokasi sesi belum dikirim ke Sheets. Auto-sync mengirim data penuh setelah setiap perubahan bila aktif.
+
+Data awal: jika tidak ada data, instalasi baru dimulai dengan data contoh `[DEMO]` (dua season, 10 pemain, 4 sesi di dua lokasi, 21 game), kecuali `INITIAL_DATA=real` yang membuat satu season aktif, satu sesi "Sesi Perdana", dan 10 pemain bawaan (Andi, Budi, Candra, Dedi, Eko, Fajar, Gilang, Hendra, Iwan, Joko). Aksi "Beralih ke Data Asli" dan "Muat Demo" tersedia di Pengaturan (ketik FINAL).
+
+---
+
+## 8. Tampilan
+
+- Menu: Dashboard, Input Skor, Data Pemain, Statistik dan Rasio, Head to Head, 8 Penghargaan, Arsip Season, Riwayat Perubahan, Pengaturan dan Sync.
+- Chip akun di kanan atas menampilkan nama pemain yang login dan ID-nya; klik membuka menu akun (Ubah PIN, Keluar).
+- Layar PIN seperti tampilan PIN aplikasi perbankan: titik, tombol angka, Lupa, hapus, dan tombol Masuk. Ikon 🀄 di bagian atas sudah dihapus. Papan angka dan keyboard fisik didukung.
+- **Menu samping:** di layar sempit (kurang dari 1024 piksel) menjadi laci geser yang dibuka tombol ☰ di header dan ditutup dengan ketuk latar gelap, Esc, memilih menu, atau tombol panah di menu. Di layar lebar, tombol panah menyembunyikan menu dan pilihan itu diingat di `localStorage`. CSS-nya ditulis sendiri di `index.html` (tidak bergantung pada kelas responsif Tailwind).
+- **Pop-up (formulir skor, sesi, pemain, season, finalisasi, akun, PIN, pilihan ajukan atau paksa, kata sandi paksa, suara, FINAL, sertifikat, panduan skrip):** hanya ditutup oleh tombolnya sendiri (X, Batal, Tutup, Simpan). Mengetuk di luar kotak membuat kotak bergetar sebentar dan tidak menutup. Esc tidak menutup pop-up. Memuat ulang atau menutup halaman saat ada formulir terbuka memunculkan konfirmasi browser (pada Chrome HP peringatan ini kadang tidak tampil). Tombol Batal dan X menutup tanpa bertanya.
+- Ekspor CSV (klasemen, pemain, sesi dengan lokasi, game, kalah, kejadian, penghargaan) dengan BOM agar terbaca di Excel.
+- Teks pengguna yang ditampilkan di-escape.
+
+---
+
+## 9. Struktur file
+
+Akar proyek:
+
+- `index.html`, `app.js` (tampilan dan logika klien, sekitar 3.100 baris), `dominoLogic.js` (statistik, penghargaan, MVP, aktivitas, tren; murni, dipakai klien dan server), `demoData.js`, `favicon.svg`, `google-apps-script.js`
+- `server.cjs`: pembungkus HTTP untuk cara A (tanpa dependensi)
+- `package.json` (skrip: `start`, `sync`, `test`; `"type": "module"`, Node 18 atau lebih)
+- `config.example.js` (salin menjadi `config.js`; isi `API_URL`), `config.example.json` (salin menjadi `config.local.json`; isi `force_password`), `.gitignore`
+- Dokumen: `README.md`, `DEPLOY.md`, `SUPABASE-GITHUB.md`, dan dokumen ini
+
+Folder:
+
+- `engine/engine.js`: seluruh aturan dan rute (sekitar 950 baris). `engine/store-file.js` (penyimpanan berkas untuk cara A). `engine/store-supabase.js` (penyimpanan PostgREST untuk cara B; kunci format `sb_` dikirim hanya lewat header `apikey`, kunci lama lewat `apikey` dan `Authorization`).
+- `supabase/functions/api/index.ts`: pintu masuk Edge Function (CORS, membaca kunci dari `SUPABASE_SECRET_KEYS` atau `SUPABASE_SERVICE_ROLE_KEY`, `EdgeRuntime.waitUntil` untuk sinkron Sheets). `supabase/functions/_shared/`: **salinan** `engine.js`, `store-supabase.js`, `dominoLogic.js`, `demoData.js` (Edge Function hanya boleh mengimpor dari foldernya). `supabase/migrations/20260101000000_init.sql`: empat tabel dan penguncian. `supabase/config.toml`: `verify_jwt = false` untuk fungsi `api`.
+- `scripts/sync-supabase.mjs` (menyalin file bersama ke `_shared`; `--check` memeriksa), `scripts/run-tests.mjs`, `scripts/smoke-test.mjs`
+- `.github/workflows/`: `pages.yml`, `deploy-supabase.yml`, `keepalive.yml`, `test.yml`
+- `test/`: seluruh uji dan perkakas uji (bagian 11)
+
+Aturan emas: setelah mengubah `engine/*`, `dominoLogic.js`, atau `demoData.js`, jalankan `npm run sync` agar salinan Edge Function ikut berubah. `npm test` dan workflow deploy memeriksanya dan gagal bila berbeda. Jangan mengedit salinan di `_shared` dengan tangan.
+
+---
+
+## 10. Konfigurasi dan pemasangan
+
+Variabel dan rahasia (hanya nama; nilai ada pada pemilik):
+
+- Server Node: `PORT`, `DATA_DIR`, `TIMEZONE` (bawaan Asia/Jakarta), `TRUST_PROXY=1` (di belakang proxy), `ALLOWED_ORIGIN` (bila tampilan di domain lain), `FORCE_PASSWORD` (atau `config.local.json`), `INITIAL_DATA` (`real` atau `demo`).
+- Edge Function (Supabase, menu Edge Functions, Secrets): `FORCE_PASSWORD`, `ALLOWED_ORIGIN` (alamat tampilan tanpa garis miring dan tanpa folder), `INITIAL_DATA`, `TIMEZONE`. `SUPABASE_URL` dan kunci rahasia tersedia otomatis; nama rahasia buatan sendiri tidak boleh diawali `SUPABASE_`.
+- GitHub (Settings repositori, Secrets and variables, Actions): rahasia `SUPABASE_ACCESS_TOKEN` (token akun berawalan `sbp_`, izin Edge Functions Read-write untuk proyek ini); variabel `API_URL` (alamat API di atas) dan `SUPABASE_PROJECT_REF`.
+- `config.js` pada situs diisi otomatis oleh workflow Pages dari variabel `API_URL`.
+
+Workflow:
+
+- `pages.yml`: tiap push ke `main` (atau manual) menyusun folder situs dari file tampilan dan `config.js`, lalu menayangkannya ke GitHub Pages. Pengaturan Pages: Source = GitHub Actions.
+- `deploy-supabase.yml`: tiap perubahan di `supabase/**`, `engine/**`, `dominoLogic.js`, `demoData.js` (atau manual): memeriksa sinkronisasi, memasang Supabase CLI, lalu `supabase functions deploy api --remote="$PROJECT_REF" --no-verify-jwt --yes`. Dilewati bila `SUPABASE_PROJECT_REF` kosong.
+- `keepalive.yml`: tiap hari memanggil `/ping` agar proyek gratis tidak dijeda.
+- `test.yml`: menjalankan `npm test` tiap push.
+
+Prosedur memperbarui (yang dipakai pemilik): ekstrak ZIP terbaru, lalu di GitHub Add file, Upload files, seret **isi** folder (bukan folder induknya, termasuk `.github`), Commit changes. Perubahan pada tampilan memicu Pages otomatis. Perubahan pada `engine/` atau `supabase/` memicu deploy fungsi otomatis. Setelah selesai, muat ulang situs dengan Ctrl+F5. Jangan memakai fitur baru yang butuh perubahan fungsi (misalnya kolom lokasi) sebelum workflow deploy fungsi hijau, karena fungsi lama mengabaikan isian itu tanpa pesan galat.
+
+Memasang dari nol: ikuti `SUPABASE-GITHUB.md` (buat proyek Supabase, jalankan SQL, deploy fungsi, atur rahasia, repositori GitHub publik, Pages, variabel `API_URL`, smoke test, ganti PIN). Menjalankan lokal: `npm start`, buka `http://localhost:3000`. Panduan server Node di internet: `DEPLOY.md`.
+
+Uji asap (Windows, satu baris, jalankan di Command Prompt bukan di jendela Node.js interaktif):
+
+```
+node scripts/smoke-test.mjs https://<REF>.supabase.co/functions/v1/api --origin https://<USER>.github.io --supabase-url https://<REF>.supabase.co --anon-key <KUNCI_PUBLISHABLE> --write
+```
+
+---
+
+## 11. Pengujian
+
+Perintah: `npm test` menjalankan semua suite pada dua target: `node` (server Node) dan `edge` (Edge Function dengan Supabase tiruan). Jumlah pemeriksaan pada uji terakhir (semua lulus):
+
+- Target node: `mvp` 18, `server` 66, `sessions` 27, `initial-data` 5, `client-login` 44, `client-features` 42, `dashboard` 53, `modals` 93.
+- Target edge: `server` 63 (tiga uji khusus file statis dilewati), `sessions` 27, `initial-data` 5, `client-login` 44, `client-features` 42, `dashboard` 53, `modals` 93, `keys` 15 (kunci Supabase format baru dan lama).
+- Uji browser sungguhan di Chromium (`bash test/e2e-browser.sh`, butuh Python dan Playwright): 38 lulus pada skenario normal (tampilan dan API di dua alamat berbeda, dua "HP" saling melihat perubahan, pengesahan lintas perangkat, menu samping, pop-up, dashboard tanpa NaN) dan 3 lulus pada skenario CORS salah (browser memblokir dengan pesan jelas).
+- Uji asap terhadap deployment asli: 18 lulus.
+
+Perkakas uji: `test/helpers.mjs` (menjalankan target), `test/mock-postgrest.mjs` (PostgREST tiruan yang ketat: menolak kolom atau filter tak dikenal, meniru aturan kunci Supabase), `test/edge-harness.mjs` (menjalankan `supabase/functions/api/index.ts` sebagai server HTTP di Node), `test/e2e-browser.*`.
+
+Yang belum bisa diuji oleh pengembang: SQL di Postgres asli dan runtime Edge Function asli (diverifikasi oleh smoke test pemilik), workflow GitHub Actions, dan tampilan akhir dengan Tailwind CDN (lingkungan pengembang tidak punya internet; uji browser memakai CSS tiruan untuk bagian yang diuji). Uji klien memakai DOM tiruan; uji browser melengkapi.
+
+---
+
+## 12. Keputusan desain dan alasan
+
+- **Satu mesin untuk dua target** agar aturan tidak bisa berbeda; penyimpanan diabstraksikan.
+- **Data sebagai satu dokumen JSON** dengan kunci optimistik: sederhana, atomik, cukup untuk skala liga.
+- **Supabase tanpa Supabase Auth.** PIN dan sesi sendiri, karena pemain tidak punya email dan PIN adalah kebiasaan yang diminta pemilik. Fungsi dipasang tanpa verifikasi JWT.
+- **PIN bawaan dari ID** atas permintaan pemilik. Risikonya (mudah ditebak) sudah dijelaskan; mitigasinya Ubah PIN (5 sampai 6 angka) dan Reset PIN. PIN 5 sampai 6 angka dipilih agar tidak bentrok dengan PIN bawaan 4 angka dan login cukup dengan PIN saja.
+- **Pengesahan 1 pemain** (awalnya 2; diturunkan atas permintaan pemilik setelah login membuat identitas pemain terverifikasi).
+- **Koreksi cepat 10 menit** untuk salah ketik tepat setelah input; **kata sandi paksa** untuk keadaan darurat; **FINAL** sebagai pengaman salah klik untuk aksi besar (bukan kunci keamanan).
+- **Pop-up tidak menutup karena klik di luar** agar isian tidak hilang; pop-up tanpa tombol tutup dilarang (diaudit oleh uji).
+- **Dashboard tanpa angka contoh.** Nilai cadangan yang pernah tertanam dihapus; keadaan kosong dinyatakan dengan "—" dan pesan.
+- **Lokasi sesi sebagai kolom baru** agar grafik aktivitas mengikuti tempat nongkrong.
+- **Polling 15 detik pada Supabase** karena kuota gratis pemanggilan fungsi (500.000 per bulan menurut dokumentasi saat itu) dan batas CPU 2 detik per permintaan.
+- **Repositori GitHub publik** karena Pages gratis mensyaratkannya; aman karena tidak ada rahasia di kode.
+- **Sanitasi di server**, bukan hanya di klien, karena banyak tempat lama menampilkan teks mentah.
+
+---
+
+## 13. Pelajaran dari masalah yang sudah terjadi
+
+- **Kunci Supabase format baru.** Proyek baru memakai `sb_publishable_...` dan `sb_secret_...` (kunci lama `anon` dan `service_role` dijadwalkan berhenti dipakai). Kunci format `sb_` bukan JWT: kirim hanya lewat header `apikey`, jangan lewat `Authorization`. Edge Function membaca kunci dari `SUPABASE_SECRET_KEYS` (kamus JSON, nama `default`) atau `SUPABASE_SERVICE_ROLE_KEY`. Sudah ditangani dan diuji.
+- **CLI Supabase terbaru meminta konfirmasi** saat deploy dari CI; perlu `--yes`. Bendera `--project-ref` ditandai usang; dipakai `--remote=<ref>`. Token akun kini bisa dibatasi izinnya; workflow sengaja tidak memakai `supabase link` atau `db push` (butuh izin lebih banyak); tabel dibuat sekali lewat SQL Editor.
+- **Jalur Windows dengan spasi.** `new URL(...).pathname` menghasilkan `%20` dan awalan `/C:` yang salah di Windows. Selalu pakai `fileURLToPath` untuk jalur berkas dan `pathToFileURL(...).href` untuk `import()` dinamis. Sudah diperbaiki di semua skrip dan uji, dan suite dijalankan dari folder berspasi untuk membuktikannya.
+- **Folder `.github` sering tidak ikut terunggah** lewat seret-dan-lepas; bila daftar workflow kosong, buat berkasnya langsung di GitHub (Add file, Create new file, ketik `.github/workflows/nama.yml`). Unduhan kartu file satu per satu menghilangkan struktur folder dan nama kembar saling menimpa, jadi selalu kirim satu ZIP utuh.
+- **Salah jendela terminal.** Perintah `node ...` dijalankan di jendela Node.js interaktif (tanda `>`) dan tanda `\` di akhir baris hanya untuk Linux/Mac. Di Windows buka Command Prompt dan tulis satu baris.
+- **Alamat API.** `.../rest/v1/` (database langsung) bukan alamat aplikasi; yang benar berakhiran `/functions/v1/api`.
+- **Nilai cadangan tertanam di dashboard** (91.7, 54, 84, 22 dan nama pemain pertama) menyesatkan; semuanya sudah digantikan hitungan nyata.
+- **Pada pengembangan**: `pkill -f` dengan pola yang juga muncul di baris perintah sendiri mematikan shell sendiri (pakai pola `[x]xxx`); proses uji yang tersisa menahan port dan membuat uji berikutnya gagal palsu; shell pengembang adalah `sh`, bukan `bash`, untuk substitusi tertentu.
+- **Penyimpanan di sandbox pengembang tanpa internet:** Tailwind CDN tidak dapat dimuat, sehingga tampilan penuh tidak bisa dilihat; selalu katakan hal ini dan minta tangkapan layar dari pemilik.
+- **Peringatan "Node.js 20 is deprecated"** pada workflow berasal dari versi action `@v4`; tidak berbahaya. Perbarui versi action bila GitHub mewajibkannya.
+
+---
+
+## 14. Keterbatasan dan risiko yang diketahui
+
+- PIN bawaan mudah ditebak; pada situs publik ini risiko nyata sampai semua pemain mengganti PIN. Pemain bawaan yang tidak dipakai tetap bisa dimasuki dengan PIN bawaannya.
+- Pemain nonaktif masih bisa login (pilihan awal). Pengerasan yang ditawarkan tetapi belum dikerjakan: akun nonaktif tidak bisa login.
+- Pembatas percobaan membaca alamat IP dari header `x-forwarded-for`. Belum terbukti bahwa Supabase meneruskan IP asli; bila tidak, semua orang berbagi satu batas dan banyak PIN salah dari satu orang menahan login semua orang beberapa menit.
+- Tidak ada fitur menghapus pemain (hanya menonaktifkan). Tidak ada log keluar paksa untuk semua sesi selain mereset data.
+- Supabase gratis: proyek dijeda bila aktivitas sangat sedikit seminggu (workflow jaga-aktif membantu tetapi bukan jaminan; GitHub bisa menonaktifkan workflow terjadwal pada repositori yang lama tanpa aktivitas); tidak ada cadangan otomatis yang bisa diandalkan, jadi Unduh Cadangan mingguan ke tempat lain sangat disarankan.
+- Sinkron Google Sheets: kolom lokasi sesi belum dikirim; tiap perubahan mengirim data penuh.
+- Perubahan bersamaan ditangani dengan percobaan ulang (maksimal 5), pada beban sangat tinggi bisa mengembalikan galat "sibuk".
+- Sesi login Supabase tersimpan di database (bertahan saat fungsi restart); pada server Node, restart memaksa semua orang masuk lagi.
+- Tampilan bergantung pada Tailwind CDN saat dibuka (butuh internet). Tidak ada proses build.
+- Zona waktu: "hari ini" dan jam game mengikuti `TIMEZONE` server (bawaan Asia/Jakarta), bukan perangkat.
+
+---
+
+## 15. Pekerjaan lanjutan (usulan)
+
+- Akun pemain nonaktif tidak bisa login, dan opsi menghapus pemain tanpa riwayat.
+- Kirim kolom lokasi ke Google Sheets.
+- Verifikasi pembatas IP pada Supabase (bila ternyata semua IP sama, cari header yang benar) dan uji di HP sungguhan.
+- Pembaruan langsung tanpa polling (misalnya Supabase Realtime lewat saluran broadcast) bila kuota atau kecepatan menjadi masalah.
+- Mengganti Tailwind CDN dengan CSS terbangun agar tidak bergantung internet dan mempercepat muat.
+- Memperbarui versi action GitHub dan menyematkan versi Supabase CLI.
+- Pemulihan dari cadangan lewat antarmuka bagi pemilik tanpa SQL.
+- Fitur turunan yang mungkin diminta: statistik per lokasi, ekspor PDF klasemen, notifikasi usulan menunggu pengesahan.
+
+---
+
+## 16. Teks siap tempel untuk percakapan baru
+
+Salin blok berikut ke awal percakapan baru, lalu lampirkan `domino-league.zip` terbaru dan dokumen ini.
+
+```
+Saya melanjutkan proyek "Domino League", aplikasi web pencatat skor sesi nongkrong domino
+(klasemen, 8 penghargaan, arsip season, riwayat perubahan, sinkron Google Sheets).
+Bahasa: Indonesia. Saya pemula teknis, pakai Windows (Command Prompt) dan GitHub berbahasa Inggris:
+beri langkah klik demi klik dengan nama menu yang tepat. Perubahan selalu saya terima sebagai satu
+berkas domino-league.zip utuh (dengan folder .github) yang saya unggah ke GitHub.
+
+Arsitektur: tampilan statis di GitHub Pages (akun ikhsanhdytlbs) memanggil Supabase Edge Function "api"
+(proyek grnpghbjoyzslrgrwqfn, alamat API .../functions/v1/api). Seluruh aturan ada di engine/engine.js
+(dipakai juga oleh server.cjs untuk menjalankan lokal). Data satu dokumen JSON di tabel league_state.
+Login PIN (bawaan 4 angka dari ID pemain, PIN sendiri 5 sampai 6 angka), pengesahan 1 pemain untuk
+mengubah game lama, kata sandi paksa untuk darurat, "FINAL" untuk aksi besar. Setelah mengubah engine/,
+dominoLogic.js, atau demoData.js wajib jalankan `npm run sync`. `npm test` harus lulus (target node dan edge).
+
+Status: sudah live; uji asap 18/18 lulus; data mulai kosong. Baca RANGKUMAN-PROYEK.md (bagian 3, 13, 14)
+sebelum mengubah apa pun. Jangan pernah meminta atau menuliskan kata sandi paksa, token, atau kunci rahasia.
+Tugas saya sekarang: <tulis permintaan di sini>
+```

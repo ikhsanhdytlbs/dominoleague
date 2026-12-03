@@ -659,9 +659,19 @@ COMMANDS.reopen_season = ctx => {
   return { backup: true };
 };
 
-COMMANDS.update_settings = ctx => {
-  requireFinal(ctx);
+// Pengaturan sinkronisasi Google Sheets (saklar Auto-Sync dan URL webhook) wajib kata sandi paksa.
+// Ambang batas minimal tetap cukup dengan mengetik FINAL.
+const SYNC_SETTING_KEYS = ['auto_sync_sheets', 'sheets_webhook_url'];
+
+COMMANDS.update_settings = async ctx => {
   const s = ctx.payload.settings || {};
+  const touchesSync = SYNC_SETTING_KEYS.some(k => k in s);
+  const touchesOther = Object.keys(s).some(k => !SYNC_SETTING_KEYS.includes(k));
+  if (touchesSync) {
+    if (String(ctx.body.mode || '') !== 'force') fail(400, 'BAD_MODE', 'Pengaturan sinkronisasi memakai kata sandi paksa.');
+    await checkForce(ctx);
+  }
+  if (touchesOther || !touchesSync) requireFinal(ctx);
   const out = {};
   ['min_games_champion', 'min_sessions_worst_record', 'min_sessions_consistent'].forEach(k => {
     if (k in s) { const n = parseInt(s[k], 10); if (!(n >= 1 && n <= 999)) fail(400, 'BAD_SETTING', `Nilai ${k} tidak valid.`); out[k] = n; }
@@ -673,7 +683,7 @@ COMMANDS.update_settings = ctx => {
     out.sheets_webhook_url = u;
   }
   Object.assign(db.settings, out);
-  audit(ctx, { mode: 'admin', action: 'update_settings', summary: `${ctx.actor} mengubah pengaturan (${Object.keys(out).join(', ')})` });
+  audit(ctx, { mode: touchesSync ? 'force' : 'admin', action: 'update_settings', reason: touchesSync ? clean(ctx.body.reason, 200) : '', summary: `${ctx.actor} ${touchesSync ? 'MEMAKSA ' : ''}mengubah pengaturan (${Object.keys(out).join(', ')})` });
   return {};
 };
 
@@ -786,6 +796,9 @@ function sheetsPayload() {
   }
 
   async function sheetsCommand(command, ctx) {
+    // Uji koneksi dan sinkron manual juga memakai kata sandi paksa (anti salah pencet)
+    if (String(ctx.body.mode || '') !== 'force') fail(400, 'BAD_MODE', 'Uji koneksi dan sinkronisasi memakai kata sandi paksa.');
+    await checkForce(ctx);
     if (!(await store.limit.throttle('sheets:' + ctx.ip, 10, 60 * 1000))) fail(429, 'RATE', 'Terlalu sering. Tunggu sebentar.');
     const r = await callWebhook(command === 'ping_sheets' ? { action: 'ping' } : sheetsPayload());
     return r.success ? { ok: true, data: {} } : { ok: false, code: 'SHEETS_ERROR', error: r.error };

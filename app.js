@@ -259,20 +259,20 @@ class DominoLeagueApp {
     const el = document.getElementById('login-overlay');
     if (!el) return;
     el.classList.remove('hidden');
-    const key = d => `<button type="button" onclick="app.pinKey('${d}')" class="w-16 h-16 mx-auto rounded-full text-2xl font-black text-domino-black hover:bg-amber-50 active:bg-amber-100">${d}</button>`;
+    const key = d => `<button type="button" onclick="app.pinKey('${d}')" class="w-20 h-20 mx-auto rounded-full text-4xl font-black text-domino-black hover:bg-amber-50 active:bg-amber-100">${d}</button>`;
     el.innerHTML = `
-      <div class="w-full max-w-xs px-6 text-center">
-        <h2 class="text-xl font-black text-domino-black">Masukkan PIN</h2>
-        <p class="text-xs text-amber-800 mb-6">Gunakan PIN pemain Anda</p>
-        <div id="pin-dots" class="flex justify-center gap-3 h-4 mb-2"></div>
-        <p id="login-msg" class="text-[11px] text-domino-red font-bold min-h-[1.25rem] mb-3">${this.esc(msg)}</p>
-        <div class="grid grid-cols-3 gap-y-3 mb-5">
+      <div class="w-full max-w-sm px-6 my-auto py-8 text-center">
+        <h2 class="text-3xl font-black text-domino-black">Masukkan PIN</h2>
+        <p class="text-base text-amber-800 mb-8">Gunakan PIN pemain Anda</p>
+        <div id="pin-dots" class="flex justify-center gap-5 h-6 mb-3"></div>
+        <p id="login-msg" class="text-sm text-domino-red font-bold min-h-[1.5rem] mb-4">${this.esc(msg)}</p>
+        <div class="grid grid-cols-3 gap-y-4 mb-6">
           ${['1','2','3','4','5','6','7','8','9'].map(key).join('')}
-          <button type="button" onclick="app.pinForgot()" class="mx-auto h-16 text-xs font-bold text-slate-500">Lupa?</button>
+          <button type="button" onclick="app.pinForgot()" class="mx-auto h-20 text-base font-bold text-slate-500">Lupa?</button>
           ${key('0')}
-          <button type="button" onclick="app.pinBack()" class="w-16 h-16 mx-auto rounded-full text-xl text-slate-500 hover:bg-amber-50" aria-label="Hapus">⌫</button>
+          <button type="button" onclick="app.pinBack()" class="w-20 h-20 mx-auto rounded-full text-4xl text-slate-500 hover:bg-amber-50" aria-label="Hapus">⌫</button>
         </div>
-        <button type="button" onclick="app.submitLogin()" class="w-full py-3 bg-domino-red hover:bg-domino-redHover text-white rounded-2xl font-black text-sm shadow-pill">Masuk</button>
+        <button type="button" onclick="app.submitLogin()" class="w-full py-4 bg-domino-red hover:bg-domino-redHover text-white rounded-2xl font-black text-xl shadow-pill">Masuk</button>
       </div>`;
     this.renderPinDots();
     if (!this._pinKeyBound) {
@@ -297,7 +297,7 @@ class DominoLeagueApp {
     if (!el) return;
     const n = Math.max(4, (this._pin || '').length);
     el.innerHTML = Array.from({ length: n }, (_, i) =>
-      `<span class="w-3 h-3 rounded-full ${i < this._pin.length ? 'bg-domino-red' : 'bg-amber-200'}"></span>`).join('');
+      `<span class="w-5 h-5 rounded-full ${i < this._pin.length ? 'bg-domino-red' : 'bg-amber-200'}"></span>`).join('');
   }
 
   setLoginMsg(text) {
@@ -583,17 +583,17 @@ class DominoLeagueApp {
     this.showModal(`
       <div class="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
         <div class="bg-white rounded-[26px] max-w-md w-full p-6 shadow-2xl border border-domino-border">
-          <h3 class="text-lg font-black text-domino-black mb-1">Paksa: ${this.esc(c.title)}</h3>
-          <p class="text-xs text-amber-900 mb-4">${this.esc(c.intro || 'Perubahan langsung berlaku tanpa pengesahan pemain.')} Nama Anda, waktu, dan alasan akan tercatat dan terlihat oleh semua orang.</p>
+          <h3 class="text-lg font-black text-domino-black mb-1">${this.esc(c.heading || 'Paksa: ' + c.title)}</h3>
+          <p class="text-xs text-amber-900 mb-4">${this.esc(c.intro || 'Perubahan langsung berlaku tanpa pengesahan pemain.')} ${c.noReason ? 'Nama Anda dan waktu akan tercatat di Riwayat.' : 'Nama Anda, waktu, dan alasan akan tercatat dan terlihat oleh semua orang.'}</p>
           <form onsubmit="app.submitForce(event)">
             <label class="block text-xs font-black text-amber-950 mb-1">Kata sandi</label>
             <input type="password" id="force-password" autocomplete="off" required class="w-full bg-white border border-amber-200 rounded-xl p-2.5 text-xs font-bold text-domino-black mb-3">
-            <label class="block text-xs font-black text-amber-950 mb-1">Alasan (wajib)</label>
-            <input type="text" id="force-reason" maxlength="200" required placeholder="Contoh: salah catat, pemain sudah pulang" class="w-full bg-white border border-amber-200 rounded-xl p-2.5 text-xs font-bold text-domino-black">
+            ${c.noReason ? '' : `<label class="block text-xs font-black text-amber-950 mb-1">Alasan (wajib)</label>
+            <input type="text" id="force-reason" maxlength="200" required placeholder="Contoh: salah catat, pemain sudah pulang" class="w-full bg-white border border-amber-200 rounded-xl p-2.5 text-xs font-bold text-domino-black">`}
             <p id="force-msg" class="text-[11px] text-domino-red font-bold mt-1 min-h-[1rem]"></p>
             <div class="flex justify-end gap-2 pt-3 border-t border-amber-100">
               <button type="button" onclick="${c.forceOnly ? 'app.closeModal()' : 'app.openGameChangeChoice(app._change.command, app._change.payload, app._change.title, app._change.desc)'}" class="px-4 py-2 text-xs font-bold text-slate-400">${c.forceOnly ? 'Batal' : 'Kembali'}</button>
-              <button type="submit" class="px-5 py-2.5 bg-domino-red hover:bg-domino-redHover text-white rounded-xl font-black text-xs shadow-pill">Paksa Simpan</button>
+              <button type="submit" class="px-5 py-2.5 bg-domino-red hover:bg-domino-redHover text-white rounded-xl font-black text-xs shadow-pill">${this.esc(c.submitLabel || 'Paksa Simpan')}</button>
             </div>
           </form>
         </div>
@@ -607,12 +607,15 @@ class DominoLeagueApp {
     const password = document.getElementById('force-password')?.value || '';
     const reason = (document.getElementById('force-reason')?.value || '').trim();
     const res = await this.cmd(c.command, c.payload, { mode: 'force', password, reason });
-    if (!res.ok) {
+    // Galat kata sandi: kotak tetap terbuka. Galat lain pada aksi dengan onDone (mis. Google Sheets gagal): kata sandi sudah benar, tutup lalu tampilkan hasilnya.
+    const stay = ['OFFLINE', 'AUTH', 'BAD_PASSWORD', 'LOCKED', 'REASON_REQUIRED', 'BAD_MODE', 'FORCE_DISABLED', 'RATE', 'BUSY'];
+    if (!res.ok && (!c.onDone || stay.includes(res.code))) {
       const m = document.getElementById('force-msg');
       if (m && !['OFFLINE', 'AUTH'].includes(res.code)) m.textContent = res.error || 'Gagal.';
       return;
     }
     this.closeModal();
+    if (c.onDone) { await c.onDone(res); return; }
     if (c.command === 'reset_pin') alert(`✅ PIN dikembalikan ke bawaan: ${res.data.default_pin}. Tercatat di Riwayat.`);
     else if (c.command === 'export_all') this.saveJsonFile(res.data.backup);
     else alert('✅ Perubahan dipaksakan dan tercatat di Riwayat.');
@@ -1002,13 +1005,6 @@ class DominoLeagueApp {
       } else {
         demoBadge.classList.add('hidden');
       }
-    }
-
-    const calc = this.getCalculations();
-    const leaderStat = document.getElementById('header-leader-stat');
-    if (leaderStat) {
-      const top1 = calc.stats.find(p => p.eligible_champion);
-      leaderStat.innerText = top1 ? `${top1.display_name} (${top1.performance_index} pts)` : 'Belum cukup data';
     }
 
     const syncBadge = document.getElementById('sidebar-sync-badge');
@@ -2838,6 +2834,17 @@ ${domAxis}
     `;
   }
 
+  // Semua pengaturan sinkronisasi Google Sheets wajib kata sandi paksa (anti salah pencet)
+  askSyncPassword(opts) {
+    if (!(this.state.config && this.state.config.force_enabled)) {
+      alert('Pengaturan sinkronisasi memakai kata sandi paksa. Atur FORCE_PASSWORD di server terlebih dahulu.');
+      return false;
+    }
+    this._change = { forceOnly: true, noReason: true, submitLabel: 'Lanjutkan', ...opts };
+    this.openForceModal();
+    return true;
+  }
+
   async saveWebhookUrl() {
     const url = (document.getElementById('setting-webhook-url')?.value || '').trim();
     if (url && !/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) {
@@ -2845,12 +2852,19 @@ ${domAxis}
       return;
     }
     if (!url && this.state.settings.sheets_webhook_set && !confirm('Kolom kosong akan MENGHAPUS URL yang tersimpan. Lanjutkan?')) return;
-    const ok = await this.askFinal('Simpan URL Webhook', 'URL ini menentukan ke Google Spreadsheet mana data liga dikirim.');
-    if (!ok) return;
-    const res = await this.cmd('update_settings', { settings: { sheets_webhook_url: url } }, { confirm: 'FINAL' });
-    if (!res.ok) { this.showError(res); return; }
-    alert('✅ URL Google Apps Script Webhook berhasil disimpan!');
-    this.render();
+    this.askSyncPassword({
+      command: 'update_settings',
+      payload: { settings: { sheets_webhook_url: url } },
+      title: 'Simpan URL Webhook',
+      heading: 'Kata sandi: Simpan URL Webhook',
+      intro: 'URL ini menentukan ke Google Spreadsheet mana data liga dikirim.',
+      submitLabel: 'Simpan URL',
+      onDone: async (res) => {
+        if (!res.ok) { this.showError(res); return; }
+        alert('✅ URL Google Apps Script Webhook berhasil disimpan!');
+        this.render();
+      }
+    });
   }
 
   async saveThresholds() {
@@ -2868,14 +2882,20 @@ ${domAxis}
   }
 
   async toggleAutoSync(checked, el) {
-    const ok = await this.askFinal(checked ? 'Aktifkan Auto-Sync' : 'Matikan Auto-Sync', 'Auto-Sync mengirim data liga ke Google Spreadsheet setiap ada perubahan.');
-    const res = ok ? await this.cmd('update_settings', { settings: { auto_sync_sheets: checked } }, { confirm: 'FINAL' }) : { ok: false };
-    if (!res.ok) {
-      if (el) el.checked = !checked;
-      if (ok) this.showError(res);
-      return;
-    }
-    this.render();
+    // Saklar dikembalikan dulu; baru berubah setelah kata sandi benar dan server menyimpan
+    if (el) el.checked = !checked;
+    this.askSyncPassword({
+      command: 'update_settings',
+      payload: { settings: { auto_sync_sheets: checked } },
+      title: checked ? 'Aktifkan Auto-Sync' : 'Matikan Auto-Sync',
+      heading: 'Kata sandi: ' + (checked ? 'Aktifkan Auto-Sync' : 'Matikan Auto-Sync'),
+      intro: 'Auto-Sync mengirim data liga ke Google Spreadsheet setiap ada perubahan.',
+      submitLabel: checked ? 'Aktifkan' : 'Matikan',
+      onDone: async (res) => {
+        if (!res.ok) { this.showError(res); return; }
+        this.render();
+      }
+    });
   }
 
   async confirmLoadDemo() {
@@ -2955,39 +2975,53 @@ ${domAxis}
     }
   }
 
-  async testSheetsConnection() {
-    const box = document.getElementById('sync-result-box');
+  testSheetsConnection() {
     if (!this.state.settings.sheets_webhook_set) {
       alert('Masukkan Webhook URL terlebih dahulu!');
       return;
     }
-    if (box) {
-      box.classList.remove('hidden');
-      box.className = 'p-3.5 rounded-2xl text-xs bg-amber-50 border border-amber-200 text-amber-900 font-bold';
-      box.innerHTML = 'Sedang menguji koneksi ke Google Sheets...';
-    }
-    const res = await this.cmd('ping_sheets');
-    if (!box) return;
-    if (res.ok) {
-      box.className = 'p-3.5 rounded-2xl text-xs bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold';
-      box.innerHTML = '✅ Berhasil terhubung ke Google Sheets!';
-    } else if (!['OFFLINE', 'AUTH'].includes(res.code)) {
-      box.className = 'p-3.5 rounded-2xl text-xs bg-rose-50 border border-rose-200 text-rose-800 font-bold';
-      box.innerHTML = `❌ Gagal menghubungi Webhook: ${this.esc(res.error || 'tidak diketahui')}`;
-    }
+    this.askSyncPassword({
+      command: 'ping_sheets',
+      payload: {},
+      title: 'Uji Koneksi Google Sheets',
+      heading: 'Kata sandi: Uji Koneksi',
+      intro: 'Mengirim ping ke Google Apps Script untuk memeriksa koneksi.',
+      submitLabel: 'Uji Koneksi',
+      onDone: async (res) => {
+        const box = document.getElementById('sync-result-box');
+        if (!box) return;
+        box.classList.remove('hidden');
+        if (res.ok) {
+          box.className = 'p-3.5 rounded-2xl text-xs bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold';
+          box.innerHTML = '✅ Berhasil terhubung ke Google Sheets!';
+        } else {
+          box.className = 'p-3.5 rounded-2xl text-xs bg-rose-50 border border-rose-200 text-rose-800 font-bold';
+          box.innerHTML = `❌ Gagal menghubungi Webhook: ${this.esc(res.error || 'tidak diketahui')}`;
+        }
+      }
+    });
   }
 
-  async syncToGoogleSheets(showNotification = true) {
+  syncToGoogleSheets(showNotification = true) {
     if (!this.state.settings.sheets_webhook_set) {
       if (showNotification) alert('URL Google Apps Script belum diisi di menu Pengaturan!');
       return;
     }
-    const res = await this.cmd('sync_sheets');
-    if (res.ok) {
-      if (showNotification) alert('✅ Seluruh data berhasil disinkronkan ke Google Spreadsheet!');
-    } else if (showNotification) {
-      this.showError({ ...res, error: 'Gagal menyinkronkan ke Google Sheets: ' + (res.error || 'alasan tidak diketahui') });
-    }
+    this.askSyncPassword({
+      command: 'sync_sheets',
+      payload: {},
+      title: 'Sinkronkan Seluruh Data',
+      heading: 'Kata sandi: Sinkronkan Data',
+      intro: 'Seluruh data liga akan dikirim ke Google Spreadsheet.',
+      submitLabel: 'Sinkronkan',
+      onDone: async (res) => {
+        if (res.ok) {
+          if (showNotification) alert('✅ Seluruh data berhasil disinkronkan ke Google Spreadsheet!');
+        } else if (showNotification) {
+          this.showError({ ...res, error: 'Gagal menyinkronkan ke Google Sheets: ' + (res.error || 'alasan tidak diketahui') });
+        }
+      }
+    });
   }
 
   exportToExcel() {

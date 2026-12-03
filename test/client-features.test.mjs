@@ -162,6 +162,42 @@ t('data kembali ke isi cadangan (pemain baru hilang), game utuh', app.state.play
 t('riwayat tetap ada setelah pulihkan', app.state.audit_log.some(a => a.action === 'import_legacy'));
 app.askFinal = askedBefore;
 
+// ---- header: tidak ada lagi kotak Pemuncak Domino Champion ----
+const idxHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), appJs = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+t('header: kotak Pemuncak Domino Champion sudah dihapus', !idxHtml.includes('Pemuncak Domino Champion') && !idxHtml.includes('header-leader-stat') && !appJs.includes('header-leader-stat'));
+t('layar login bisa digulir di layar pendek', /id="login-overlay"[^>]*overflow-y-auto/.test(idxHtml));
+
+// ---- pengaturan sinkronisasi: semua wajib kata sandi paksa ----
+app.state.settings = { ...app.state.settings, sheets_webhook_set: true, sheets_webhook_hint: '…/exec' };
+app.state.config = { ...app.state.config, force_enabled: true };
+const nAudit0 = app.state.audit_log.length;
+const noReason = () => !modal().includes('id="force-reason"');
+const wrongThenCancel = async (label, open, heading) => {
+  app.closeModal(); app.state.settings = { ...app.state.settings, sheets_webhook_set: true }; open();
+  t(`${label}: meminta kata sandi, tanpa kolom alasan`, modal().includes(heading) && modal().includes('id="force-password"') && noReason() && modal().includes('>Batal<'), modal().slice(0, 200));
+  inputs['force-password'] = { value: 'salah' }; inputs['force-reason'] = { value: '' }; inputs['force-msg'] = { textContent: '' };
+  await app.submitForce(ev);
+  t(`${label}: kata sandi salah, kotak tetap terbuka`, inputs['force-msg'].textContent.includes('salah') && modal().includes(heading), inputs['force-msg']);
+};
+inputs['setting-webhook-url'] = { value: 'https://script.google.com/macros/s/ABC/exec' };
+await wrongThenCancel('Simpan URL', () => app.saveWebhookUrl(), 'Kata sandi: Simpan URL Webhook');
+await wrongThenCancel('Auto-Sync', () => app.toggleAutoSync(true, { checked: true }), 'Kata sandi: Aktifkan Auto-Sync');
+await wrongThenCancel('Uji Koneksi', () => app.testSheetsConnection(), 'Kata sandi: Uji Koneksi');
+await wrongThenCancel('Sinkronkan', () => app.syncToGoogleSheets(true), 'Kata sandi: Sinkronkan Data');
+t('kata sandi salah: tidak ada yang tersimpan', app.state.settings.auto_sync_sheets !== true && app.state.audit_log.length === nAudit0 && !app.state.audit_log.some(a => a.action === 'update_settings' && a.mode === 'force'));
+const sw = { checked: true }; app.closeModal(); app.toggleAutoSync(true, sw);
+t('saklar Auto-Sync kembali ke posisi semula sebelum kata sandi benar', sw.checked === false);
+inputs['force-password'] = { value: 'CURANGDOSA' }; inputs['force-msg'] = { textContent: '' };
+await app.submitForce(ev);
+t('Auto-Sync aktif setelah kata sandi benar, tercatat PAKSA', app.state.settings.auto_sync_sheets === true && app.state.audit_log[0].action === 'update_settings' && app.state.audit_log[0].mode === 'force', app.state.audit_log[0]);
+app.closeModal(); app.toggleAutoSync(false, { checked: false }); inputs['force-password'] = { value: 'CURANGDOSA' }; await app.submitForce(ev);
+t('Auto-Sync bisa dimatikan lagi dengan kata sandi', app.state.settings.auto_sync_sheets === false);
+mk('sync-result-box'); app.closeModal(); app.state.settings = { ...app.state.settings, sheets_webhook_set: true }; app.testSheetsConnection(); inputs['force-password'] = { value: 'CURANGDOSA' }; await app.submitForce(ev);
+t('Uji Koneksi: kata sandi benar menutup kotak lalu menampilkan hasil dari server', !modal().includes('force-password') && els['sync-result-box'].innerHTML.includes('Gagal menghubungi Webhook') && els['sync-result-box'].innerHTML.includes('belum diisi'), els['sync-result-box'].innerHTML);
+app.state.config = { ...app.state.config, force_enabled: false }; alerts = []; app.closeModal(); app.toggleAutoSync(true, { checked: true });
+t('tanpa FORCE_PASSWORD di server: pesan jelas, tidak ada kotak', alerts.at(-1).includes('FORCE_PASSWORD') && !modal().includes('force-password'));
+app.state.config = { ...app.state.config, force_enabled: true };
+
 await app.logout();
 t('keluar: chip kembali netral', els['account-name'].textContent === 'Belum masuk' && els['account-avatar'].textContent === '?');
 

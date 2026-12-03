@@ -113,10 +113,23 @@ r = await cmd(tk.B, 'finalize_season', { season_id: 'SSN-2026-S2' }); t('finalis
 r = await cmd(tk.B, 'finalize_season', { season_id: 'SSN-2026-S2' }, { confirm: 'final' }); t('finalisasi dengan FINAL', r.ok, r);
 r = await cmd(tk.A, 'add_match', { session_id: 'SES004', ...form(['PL01','PL02','PL03','PL04']) }); t('season terkunci menolak input', r.code === 'SEASON_LOCKED', r);
 r = await cmd(tk.B, 'create_season', { name: 'Season 3', start: '2026-12-01' }); t('season baru', r.ok, r);
-r = await cmd(tk.B, 'update_settings', { settings: { min_games_champion: 5 } }); t('pengaturan tanpa FINAL ditolak', r.code === 'NEED_FINAL', r);
-r = await cmd(tk.B, 'update_settings', { settings: { sheets_webhook_url: 'https://evil.example.com/x' } }, { confirm: 'FINAL' }); t('webhook non-Google ditolak', r.code === 'BAD_WEBHOOK', r);
-r = await cmd(tk.B, 'update_settings', { settings: { sheets_webhook_url: 'https://script.google.com/macros/s/RAHASIA123/exec' } }, { confirm: 'FINAL' });
-s = await state(tk.B); t('URL webhook tidak bocor', r.ok && !JSON.stringify(s).includes('RAHASIA123') && s.settings.sheets_webhook_set);
+r = await cmd(tk.B, 'update_settings', { settings: { min_games_champion: 5 } }); t('ambang batas tanpa FINAL ditolak', r.code === 'NEED_FINAL', r);
+r = await cmd(tk.B, 'update_settings', { settings: { min_games_champion: 5 } }, { confirm: 'FINAL' }); t('ambang batas dengan FINAL (tanpa kata sandi) diterima', r.ok, r);
+// pengaturan sinkronisasi: wajib kata sandi paksa (FINAL saja tidak cukup)
+r = await cmd(tk.B, 'update_settings', { settings: { auto_sync_sheets: true } }); t('saklar Auto-Sync tanpa kata sandi ditolak', r.code === 'BAD_MODE', r);
+r = await cmd(tk.B, 'update_settings', { settings: { auto_sync_sheets: true } }, { confirm: 'FINAL' }); t('saklar Auto-Sync dengan FINAL saja ditolak', r.code === 'BAD_MODE', r);
+r = await cmd(tk.B, 'update_settings', { settings: { auto_sync_sheets: true } }, { mode: 'force', password: 'salah' }); t('saklar Auto-Sync dengan kata sandi salah ditolak', r.code === 'BAD_PASSWORD', r);
+r = await cmd(tk.B, 'update_settings', { settings: { sheets_webhook_url: 'https://script.google.com/macros/s/RAHASIA123/exec' } }, { confirm: 'FINAL' }); t('URL webhook tanpa kata sandi ditolak', r.code === 'BAD_MODE', r);
+r = await cmd(tk.B, 'update_settings', { settings: { sheets_webhook_url: 'https://evil.example.com/x' } }, { mode: 'force', password: 'CURANGDOSA' }); t('webhook non-Google ditolak', r.code === 'BAD_WEBHOOK', r);
+r = await cmd(tk.B, 'update_settings', { settings: { auto_sync_sheets: true } }, { mode: 'force', password: 'CURANGDOSA' }); s = await state(tk.B);
+t('saklar Auto-Sync dengan kata sandi diterima, tercatat PAKSA', r.ok && s.settings.auto_sync_sheets === true && s.audit_log[0].mode === 'force' && s.audit_log[0].action === 'update_settings', s.audit_log[0]);
+r = await cmd(tk.B, 'update_settings', { settings: { auto_sync_sheets: false } }, { mode: 'force', password: 'CURANGDOSA' }); t('Auto-Sync dimatikan lagi (agar uji berikut tidak memanggil Google)', r.ok, r);
+r = await cmd(tk.B, 'update_settings', { settings: { sheets_webhook_url: 'https://script.google.com/macros/s/RAHASIA123/exec' } }, { mode: 'force', password: 'CURANGDOSA' });
+s = await state(tk.B); t('URL webhook dengan kata sandi diterima dan tidak bocor', r.ok && !JSON.stringify(s).includes('RAHASIA123') && s.settings.sheets_webhook_set);
+r = await cmd(tk.B, 'ping_sheets'); t('uji koneksi Sheets tanpa kata sandi ditolak', r.code === 'BAD_MODE', r);
+r = await cmd(tk.B, 'sync_sheets'); t('sinkron manual tanpa kata sandi ditolak', r.code === 'BAD_MODE', r);
+r = await cmd(tk.B, 'sync_sheets', {}, { mode: 'force', password: 'salah' }); t('sinkron manual dengan kata sandi salah ditolak', r.code === 'BAD_PASSWORD', r);
+r = await cmd(tk.B, 'ping_sheets', {}, { mode: 'force', password: 'salah' }); t('uji koneksi dengan kata sandi salah ditolak', r.code === 'BAD_PASSWORD', r);
 
 // ---- impor data lama: sesi pemain yang tak ada lagi gugur
 r = await cmd(tk.B, 'import_legacy', { state: { players: [{ player_id: 'PL01', display_name: 'Lama', is_active: true }], matches: [], seasons: [{ season_id: 'S1', season_name: 'Lama', status: 'active' }], sessions: [] } }, { confirm: 'FINAL' });

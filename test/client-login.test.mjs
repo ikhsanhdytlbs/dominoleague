@@ -39,6 +39,8 @@ function fill(players, loss = {}, s100 = {}, s1000 = {}, notes = '') {
 
 // ---- login
 t('tanpa sesi: layar PIN tampil', !els['login-overlay'].classList.contains('hidden') && els['login-overlay'].innerHTML.includes('Masukkan PIN') && els['login-overlay'].innerHTML.includes('Lupa?'));
+t('layar PIN: tombol angka besar (80px), judul besar, tombol Masuk besar', els['login-overlay'].innerHTML.includes('w-20 h-20') && els['login-overlay'].innerHTML.includes('text-4xl') && els['login-overlay'].innerHTML.includes('text-3xl') && !els['login-overlay'].innerHTML.includes('w-16 h-16'));
+app.pinKey('1'); t('titik PIN besar', els['pin-dots'].innerHTML.includes('w-5 h-5') && !els['pin-dots'].innerHTML.includes('w-3 h-3')); app.pinBack();
 t('belum login: data tidak dimuat', app.state.rev === null && app.state.matches.length === 0);
 app.pinKey('1'); app.pinKey('2'); t('titik PIN bertambah', (els['pin-dots'].innerHTML.match(/bg-domino-red/g) || []).length === 2);
 app.pinBack(); t('hapus mengurangi titik', (els['pin-dots'].innerHTML.match(/bg-domino-red/g) || []).length === 1);
