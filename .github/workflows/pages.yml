@@ -34,6 +34,15 @@ jobs:
             cp config.example.js _site/config.js
             echo "::warning::Variabel repositori API_URL belum diisi. Situs tampil tetapi belum terhubung ke Supabase."
           fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Bangun CSS Tailwind (bila gagal, situs otomatis memakai Tailwind CDN)
+        continue-on-error: true
+        run: npx --yes tailwindcss@3.4.17 -c tailwind.config.cjs -i tailwind.input.css -o _site/tailwind.css --minify
+      - name: Periksa hasil CSS
+        run: |
+          if [ -s _site/tailwind.css ]; then echo "tailwind.css dibangun ($(wc -c < _site/tailwind.css) bita)"; else rm -f _site/tailwind.css; echo "::warning::tailwind.css gagal dibangun. Situs tetap tayang dengan Tailwind CDN."; fi
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
