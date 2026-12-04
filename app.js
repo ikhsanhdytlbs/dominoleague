@@ -606,7 +606,7 @@ class DominoLeagueApp {
     if (!c) return;
     const password = document.getElementById('force-password')?.value || '';
     const reason = (document.getElementById('force-reason')?.value || '').trim();
-    const res = await this.cmd(c.command, c.payload, { mode: 'force', password, reason });
+    const res = await this.cmd(c.command, c.payload, { ...(c.extra || {}), mode: 'force', password, reason });
     // Galat kata sandi: kotak tetap terbuka. Galat lain pada aksi dengan onDone (mis. Google Sheets gagal): kata sandi sudah benar, tutup lalu tampilkan hasilnya.
     const stay = ['OFFLINE', 'AUTH', 'BAD_PASSWORD', 'LOCKED', 'REASON_REQUIRED', 'BAD_MODE', 'FORCE_DISABLED', 'RATE', 'BUSY'];
     if (!res.ok && (!c.onDone || stay.includes(res.code))) {
@@ -640,6 +640,60 @@ class DominoLeagueApp {
       return;
     }
     this._change = { command: 'export_all', payload: {}, title: 'Unduh cadangan data', desc: '', forceOnly: true, intro: 'Seluruh data liga akan diunduh sebagai file JSON (tanpa PIN pemain).' };
+    this.openForceModal();
+  }
+
+  openServerBackups() {
+    if (!(this.state.config && this.state.config.force_enabled)) {
+      alert('Cadangan otomatis memakai kata sandi paksa. Atur FORCE_PASSWORD di server terlebih dahulu.');
+      return;
+    }
+    this._change = {
+      command: 'list_backups', payload: {}, title: 'Cadangan otomatis server', heading: 'Kata sandi: Cadangan Otomatis',
+      intro: 'Menampilkan daftar salinan cadangan yang disimpan server.', forceOnly: true, noReason: true, submitLabel: 'Lihat Daftar',
+      onDone: async (res) => {
+        if (!res.ok) { this.showError(res); return; }
+        this.showBackupList(res.data.backups || []);
+      }
+    };
+    this.openForceModal();
+  }
+
+  showBackupList(list) {
+    const fmt = iso => { try { return new Date(iso).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return String(iso || '-'); } };
+    const rows = list.length ? list.map(b => `
+      <div class="flex items-center justify-between gap-3 py-2.5 border-b border-amber-100">
+        <div class="text-xs">
+          <div class="font-black text-domino-black">${this.esc(fmt(b.at))}</div>
+          <div class="text-amber-800">Revisi ${this.esc(b.rev === null || b.rev === undefined ? '-' : b.rev)}${b.reason ? ' · ' + this.esc(b.reason) : ''}</div>
+        </div>
+        <button type="button" data-backup-id="${this.esc(b.id)}" onclick="app.restoreServerBackup(this.dataset.backupId)" class="px-3 py-1.5 bg-domino-red hover:bg-domino-redHover text-white rounded-xl font-black text-xs shadow-pill">Pulihkan</button>
+      </div>`).join('') : '<p class="text-xs text-amber-800 py-4">Belum ada salinan cadangan.</p>';
+    this.showModal(`
+      <div class="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-[26px] max-w-md w-full p-6 shadow-2xl border border-domino-border">
+          <h3 class="text-lg font-black text-domino-black mb-1">Cadangan Otomatis Server</h3>
+          <p class="text-xs text-amber-900 mb-3">Pilih salinan yang ingin dipulihkan. Data sekarang diganti isi salinan itu (riwayat perubahan tetap ada) dan PIN semua pemain kembali ke bawaan.</p>
+          <div class="max-h-72 overflow-y-auto">${rows}</div>
+          <div class="flex justify-end pt-3"><button type="button" data-close-modal class="px-4 py-2 bg-amber-100 text-amber-950 rounded-xl text-xs font-bold">Tutup</button></div>
+        </div>
+      </div>`);
+  }
+
+  async restoreServerBackup(id) {
+    const ok = await this.askFinal('Pulihkan cadangan server', 'Seluruh data sekarang akan DIGANTI dengan isi salinan yang dipilih. PIN semua pemain kembali ke PIN bawaan. Keadaan sekarang tetap disimpan sebagai salinan baru.');
+    if (!ok) return;
+    this._change = {
+      command: 'restore_backup', payload: { id }, extra: { confirm: 'FINAL' }, title: 'Pulihkan cadangan server', heading: 'Kata sandi: Pulihkan Cadangan',
+      intro: 'Masukkan kata sandi untuk memulihkan salinan yang dipilih.', forceOnly: true, noReason: true, submitLabel: 'Pulihkan',
+      onDone: async (res) => {
+        if (!res.ok) { this.showError(res); return; }
+        try { localStorage.removeItem('domino_season'); } catch (e) { /* abaikan */ }
+        alert('✅ Cadangan dipulihkan. PIN semua pemain kembali ke PIN bawaan.');
+        await this.loadState(true);
+        this.render();
+      }
+    };
     this.openForceModal();
   }
 
@@ -2141,8 +2195,9 @@ ${domAxis}
               </div>
               <div class="flex items-center gap-1.5">
                 <button onclick="app.openEditPlayerModal('${p.player_id}')" title="Ubah nama" class="w-7 h-7 rounded-xl hover:bg-amber-50 text-slate-400 hover:text-amber-900 flex items-center justify-center text-sm">✏️</button>
-                <button onclick="app.togglePlayerStatus('${p.player_id}')" class="px-3 py-1 text-xs rounded-xl font-black ${p.is_active ? 'bg-amber-100 text-amber-950 border border-amber-300' : 'bg-slate-100 text-slate-400'}">
-                ${p.is_active ? 'Aktif' : 'Nonaktif'}
+                ${pMatches.length === 0 && !(this.state.me && this.state.me.player_id === p.player_id) ? `<button onclick="app.deletePlayer('${p.player_id}')" title="Hapus pemain (hanya bila belum punya game)" class="w-7 h-7 rounded-xl hover:bg-rose-50 text-slate-400 hover:text-domino-red flex items-center justify-center text-sm">🗑️</button>` : ''}
+                <button onclick="app.togglePlayerStatus('${p.player_id}')" class="px-3 py-1 text-xs rounded-xl font-black ${p.is_active !== false ? 'bg-amber-100 text-amber-950 border border-amber-300' : 'bg-slate-100 text-slate-400'}">
+                ${p.is_active !== false ? 'Aktif' : 'Nonaktif'}
               </button>
               </div>
             </div>
@@ -2226,6 +2281,16 @@ ${domAxis}
     const res = await this.cmd('rename_player', { player_id: pId, name });
     if (!res.ok) { this.showError(res); return; }
     this.closeModal();
+    this.render();
+  }
+
+  async deletePlayer(pId) {
+    const p = this.state.players.find(x => x.player_id === pId);
+    if (!p) return;
+    const ok = await this.askFinal(`Hapus ${p.display_name}`, `${p.display_name} (${p.player_id}) akan dihapus permanen. Hanya bisa untuk pemain yang belum punya game. Bila ia sudah pernah bermain, gunakan tombol Aktif/Nonaktif.`);
+    if (!ok) return;
+    const res = await this.cmd('delete_player', { player_id: pId }, { confirm: 'FINAL' });
+    if (!res.ok) { this.showError(res); return; }
     this.render();
   }
 
@@ -2813,7 +2878,11 @@ ${domAxis}
               📥 Pulihkan dari File Cadangan
               <input type="file" accept="application/json,.json" class="hidden" onchange="app.importBackupFile(this)">
             </label>
+            <button onclick="app.openServerBackups()" class="px-4 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-200 font-black text-xs rounded-2xl">
+              🗂️ Cadangan Otomatis Server
+            </button>
           </div>
+          <p class="text-[11px] text-amber-800 mt-3">Cadangan Otomatis Server: server menyimpan 40 salinan terbaru sebelum aksi penting. Bila data rusak atau salah hapus, pilih salinan lalu pulihkan di sini (kata sandi paksa dan FINAL). PIN semua pemain kembali ke bawaan.</p>
         </div>
 
         <div class="bg-white rounded-[26px] p-6 shadow-card border border-domino-border">

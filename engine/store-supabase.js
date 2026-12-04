@@ -71,6 +71,17 @@ export function createSupabaseStore({ url, serviceKey, fetch: fetchImpl }) {
       }), 'menyimpan data');
       return Array.isArray(r.data) && r.data.length > 0;
     },
+    // Cadangan otomatis: daftar dan baca
+    async listBackups() {
+      const rows = must(await rest('GET', '/league_backups?select=id,taken_at,rev,reason&order=id.desc&limit=' + BACKUP_KEEP), 'membaca daftar cadangan').data;
+      return (Array.isArray(rows) ? rows : []).map(r => ({ id: String(r.id), at: r.taken_at, rev: r.rev === null ? null : Number(r.rev), reason: r.reason || '' }));
+    },
+    async getBackup(id) {
+      const n = Number(id);
+      if (!Number.isInteger(n) || n < 1) return null;
+      const row = firstRow(must(await rest('GET', `/league_backups?id=eq.${n}&select=doc`), 'membaca cadangan'));
+      return row ? row.doc : null;
+    },
     session: {
       async create(hash, playerId, expires) {
         must(await rest('POST', '/app_sessions', {

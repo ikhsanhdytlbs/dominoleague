@@ -75,7 +75,8 @@ export async function handler(req: Request): Promise<Response> {
     }
   }
 
-  const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || req.headers.get('cf-connecting-ip') || 'unknown';
+  // cf-connecting-ip diisi oleh Cloudflare (tidak bisa dipalsukan klien); x-forwarded-for hanya cadangan karena bisa diisi sembarang oleh klien
+  const ip = (req.headers.get('cf-connecting-ip') || '').trim() || (req.headers.get('x-real-ip') || '').trim() || (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown';
   const store = createSupabaseStore({ url: supabaseUrl, serviceKey });
   const api = makeEngine({
     store, L, D,

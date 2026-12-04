@@ -17,6 +17,9 @@ const call = async (path, o = {}) => { try { const r = await fetch(api + path, o
 
 let r = await call('/ping');
 t('fungsi hidup (/ping)', r.status === 200 && r.json && r.json.ok === true, r.error || r.status + ' ' + (r.text || JSON.stringify(r.json)));
+if (r.json && r.json.ip_detected === true) console.log('INFO alamat IP klien terdeteksi: pembatas percobaan PIN bekerja per orang.');
+else if (r.json && r.json.ip_detected === false) info('Alamat IP klien TIDAK terdeteksi: semua orang berbagi satu batas percobaan PIN (sudah dilonggarkan agar tidak saling mengunci).');
+else if (r.status === 200) info('Fungsi belum versi terbaru (tidak melaporkan deteksi IP). Deploy ulang lewat workflow.');
 if (!(r.status === 200)) { console.log('\nFungsi tidak terjangkau. Periksa API_URL dan apakah Edge Function "api" sudah di-deploy.'); process.exit(1); }
 
 r = await call('/command', { method: 'OPTIONS', headers: { Origin: origin, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type,x-session' } });

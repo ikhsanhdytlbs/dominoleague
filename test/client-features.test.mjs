@@ -162,6 +162,42 @@ t('data kembali ke isi cadangan (pemain baru hilang), game utuh', app.state.play
 t('riwayat tetap ada setelah pulihkan', app.state.audit_log.some(a => a.action === 'import_legacy'));
 app.askFinal = askedBefore;
 
+// ---- hapus pemain, cadangan otomatis server ----
+const addRes = await app.cmd('add_player', { name: 'Tamu UI' }); const guestId = addRes.data.player_id;
+app.state.current_tab = 'players'; app.renderPlayers();
+const pl = els['view-players'].innerHTML;
+t('tab Pemain: tombol hapus hanya untuk pemain tanpa game (dan bukan akun sendiri)', pl.includes(`deletePlayer('${guestId}')`) && !pl.includes("deletePlayer('PL01')") && !pl.includes("deletePlayer('PL02')"));
+const askedBefore2 = app.askFinal; let askedTitle = ''; app.askFinal = async (title) => { askedTitle = title; return true; };
+await app.deletePlayer(guestId);
+t('hapus pemain: meminta FINAL lalu pemain hilang', askedTitle.includes('Tamu UI') && !app.state.players.some(p => p.player_id === guestId));
+alerts = []; await app.deletePlayer('PL02');
+t('pemain yang punya game tidak bisa dihapus (pesan dari server)', alerts.at(-1) && alerts.at(-1).includes('riwayat'), alerts);
+app.askFinal = askedBefore2;
+alerts = []; await app.togglePlayerStatus('PL01');
+t('menonaktifkan akun sendiri ditolak dengan pesan jelas', alerts.at(-1) && alerts.at(-1).includes('akun sendiri'), alerts);
+
+app.state.config = { ...app.state.config, force_enabled: true };
+app.openServerBackups();
+t('Cadangan Otomatis Server meminta kata sandi tanpa kolom alasan', modal().includes('Kata sandi: Cadangan Otomatis') && !modal().includes('id="force-reason"'));
+inputs['force-password'] = { value: 'salah' }; inputs['force-msg'] = { textContent: '' }; await app.submitForce(ev);
+t('kata sandi salah: daftar cadangan tidak tampil', inputs['force-msg'].textContent.includes('salah') && !modal().includes('data-backup-id'));
+inputs['force-password'] = { value: 'CURANGDOSA' }; await app.submitForce(ev);
+t('kata sandi benar: daftar cadangan tampil dengan tombol Pulihkan', modal().includes('Cadangan Otomatis Server') && modal().includes('data-backup-id') && modal().includes('Pulihkan'), modal().slice(0, 300));
+const firstId = (modal().match(/data-backup-id="([^"]+)"/) || [])[1];
+app.askFinal = async () => true;
+await app.restoreServerBackup(firstId);
+t('Pulihkan: minta FINAL lalu kata sandi', modal().includes('Kata sandi: Pulihkan Cadangan') && modal().includes('>Pulihkan<'));
+t('Pulihkan: belum ada pemulihan sebelum kata sandi dimasukkan', !app.state.audit_log.some(a => a.action === 'restore_backup'));
+app.askFinal = askedBefore2; app.closeModal();
+
+// ---- Tailwind terbangun dengan cadangan CDN ----
+const idxHtml0 = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const twCfg = (await import('node:module')).createRequire(import.meta.url)(path.join(ROOT, 'tailwind.config.cjs'));
+t('index.html memuat tailwind.css dengan cadangan CDN bila file tidak ada', idxHtml0.includes('href="tailwind.css"') && idxHtml0.includes('__dlTailwindFallback') && idxHtml0.includes('cdn.tailwindcss.com'));
+t('konfigurasi Tailwind (build) sama dengan cadangan CDN: warna, bayangan, font', Object.values(twCfg.theme.extend.colors.domino).every(v => idxHtml0.includes(`'${v}'`)) && Object.values(twCfg.theme.extend.boxShadow).every(v => idxHtml0.includes(v)) && idxHtml0.includes('Plus Jakarta Sans'));
+t('Tailwind membaca index.html, app.js, dan dominoLogic.js', ['./index.html', './app.js', './dominoLogic.js'].every(f => twCfg.content.includes(f)));
+t('workflow Pages membangun CSS dan tidak gagal total bila build gagal', /tailwindcss@3\.4\.17/.test(fs.readFileSync(path.join(ROOT, '.github/workflows/pages.yml'), 'utf8')) && /continue-on-error: true/.test(fs.readFileSync(path.join(ROOT, '.github/workflows/pages.yml'), 'utf8')));
+
 // ---- header: tidak ada lagi kotak Pemuncak Domino Champion ----
 const idxHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), appJs = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
 t('header: kotak Pemuncak Domino Champion sudah dihapus', !idxHtml.includes('Pemuncak Domino Champion') && !idxHtml.includes('header-leader-stat') && !appJs.includes('header-leader-stat'));

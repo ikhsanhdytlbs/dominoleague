@@ -87,10 +87,12 @@ function checkPin(pid, pin) {
 }
 function findPlayerByPin(pin) {
   pin = String(pin || '');
-  if (/^\d{4}$/.test(pin)) return db.players.find(p => !db.auth.pins[p.player_id] && defaultPin(p.player_id) === pin) || null;
+  // Akun nonaktif tidak bisa masuk (PIN bawaan maupun PIN sendiri)
+  const live = p => p.is_active !== false;
+  if (/^\d{4}$/.test(pin)) return db.players.find(p => live(p) && !db.auth.pins[p.player_id] && defaultPin(p.player_id) === pin) || null;
   if (/^\d{5,6}$/.test(pin)) {
     const h = pinHash(pin);
-    return db.players.find(p => db.auth.pins[p.player_id] && db.auth.pins[p.player_id].h === h) || null;
+    return db.players.find(p => live(p) && db.auth.pins[p.player_id] && db.auth.pins[p.player_id].h === h) || null;
   }
   return null;
 }
@@ -559,9 +561,32 @@ COMMANDS.rename_player = ctx => {
 
 COMMANDS.toggle_player = ctx => {
   const p = db.players.find(x => x.player_id === ctx.payload.player_id) || fail(404, 'NO_PLAYER', 'Pemain tidak ditemukan.');
-  p.is_active = !p.is_active;
+  const wasActive = p.is_active !== false;
+  if (wasActive && p.player_id === ctx.pid) fail(409, 'SELF', 'Tidak bisa menonaktifkan akun sendiri. Minta pemain lain yang melakukannya.');
+  p.is_active = !wasActive;
+  if (!p.is_active) needPrune = true; // sesi login pemain ini langsung dibatalkan
   audit(ctx, { action: 'toggle_player', summary: `${ctx.actor} ${p.is_active ? 'mengaktifkan' : 'menonaktifkan'} ${p.display_name}` });
   return {};
+};
+
+// Hapus pemain: hanya yang belum punya riwayat apa pun (game, kekalahan, kejadian, usulan, arsip)
+COMMANDS.delete_player = ctx => {
+  requireFinal(ctx);
+  const p = db.players.find(x => x.player_id === ctx.payload.player_id) || fail(404, 'NO_PLAYER', 'Pemain tidak ditemukan.');
+  if (p.player_id === ctx.pid) fail(409, 'SELF', 'Tidak bisa menghapus akun sendiri.');
+  const quoted = '\"' + p.player_id + '\"';
+  const used = db.matches.some(m => (m.players || []).includes(p.player_id))
+    || db.loss_events.some(l => l.player_id === p.player_id)
+    || db.special_events.some(e => e.player_id === p.player_id)
+    || JSON.stringify(db.proposals).includes(quoted)
+    || JSON.stringify(db.season_snapshots).includes(quoted);
+  if (used) fail(409, 'HAS_HISTORY', `${p.display_name} sudah punya riwayat game. Pemain seperti ini tidak bisa dihapus, cukup dinonaktifkan.`);
+  if (db.players.filter(x => x.player_id !== p.player_id && x.is_active !== false).length < 4) fail(409, 'MIN_PLAYERS', 'Minimal harus tersisa 4 pemain aktif.');
+  db.players.splice(db.players.indexOf(p), 1);
+  delete db.auth.pins[p.player_id];
+  needPrune = true;
+  audit(ctx, { mode: 'admin', action: 'delete_player', summary: `${ctx.actor} menghapus pemain ${p.display_name} (${p.player_id}) yang belum punya riwayat game` });
+  return { backup: true };
 };
 
 // ---- PIN ----
@@ -603,6 +628,27 @@ COMMANDS.export_all = async ctx => {
   const { auth, ...rest } = db;
   audit(ctx, { mode: 'force', action: 'export_all', changed: false, summary: `${ctx.actor} mengunduh cadangan data`, reason });
   return { data: { backup: JSON.parse(JSON.stringify(rest)) } };
+};
+
+// Cadangan otomatis server (salinan bergilir): lihat daftar dan pulihkan. Keduanya wajib kata sandi paksa.
+COMMANDS.list_backups = async ctx => {
+  if (String(ctx.body.mode || '') !== 'force') fail(400, 'BAD_MODE', 'Daftar cadangan memakai mode paksa (kata sandi).');
+  await checkForce(ctx);
+  const list = typeof store.listBackups === 'function' ? await store.listBackups() : [];
+  return { data: { backups: list } };
+};
+
+COMMANDS.restore_backup = async ctx => {
+  if (String(ctx.body.mode || '') !== 'force') fail(400, 'BAD_MODE', 'Pemulihan cadangan memakai mode paksa (kata sandi).');
+  await checkForce(ctx);
+  requireFinal(ctx);
+  const doc = typeof store.getBackup === 'function' ? await store.getBackup(ctx.payload.id) : null;
+  if (!doc) fail(404, 'NO_BACKUP', 'Cadangan tidak ditemukan.');
+  if (!Array.isArray(doc.players) || !Array.isArray(doc.matches) || !Array.isArray(doc.seasons)) fail(400, 'BAD_IMPORT', 'Isi cadangan tidak valid.');
+  const d = upgrade({ ...JSON.parse(JSON.stringify(doc)), settings: db.settings });
+  replaceState(d);
+  audit(ctx, { mode: 'force', action: 'restore_backup', reason: 'pulihkan cadangan server', summary: `${ctx.actor} MEMULIHKAN cadangan server (${d.players.length} pemain, ${d.matches.length} game). PIN semua pemain kembali ke bawaan` });
+  return { backup: true };
 };
 
 // ---- season (aksi besar: wajib ketik FINAL) ----
@@ -868,10 +914,15 @@ function publicState(pid) {
     const key = 'login:' + req.ip;
     const wait = await lockedSeconds(key);
     if (wait) return json(429, { ok: false, code: 'LOCKED', error: `Terlalu banyak PIN salah. Coba lagi dalam ${Math.ceil(wait / 60)} menit.` });
+    // Jaring pengaman: batas total percobaan masuk dari siapa pun, kalau-kalau alamat IP bisa dipalsukan atau tidak terdeteksi
+    if (!(await store.limit.throttle('login:all', 200, 10 * 60 * 1000))) {
+      return json(429, { ok: false, code: 'RATE', error: 'Terlalu banyak percobaan masuk. Tunggu beberapa menit.' });
+    }
     await loadDb();
     const player = findPlayerByPin(body.pin);
     if (!player) {
-      await recordFail(key, 12, 3 * 60 * 1000);
+      // Bila IP tidak terdeteksi, semua orang berbagi satu kunci: batasnya dilonggarkan agar satu orang tidak mengunci semua
+      await recordFail(key, req.ip && req.ip !== 'unknown' ? 12 : 60, 3 * 60 * 1000);
       return json(401, { ok: false, code: 'BAD_PIN', error: 'PIN tidak dikenal.' });
     }
     await clearFail(key);
@@ -889,7 +940,7 @@ function publicState(pid) {
       if (cur !== null && Number(qrev) === cur) return json(200, { unchanged: true, rev: cur });
     }
     await loadDb();
-    if (!db.players.some(p => p.player_id === sess.player_id)) return json(401, { ok: false, code: 'AUTH', error: 'Silakan masuk dengan PIN.' });
+    if (!db.players.some(p => p.player_id === sess.player_id && p.is_active !== false)) return json(401, { ok: false, code: 'AUTH', error: 'Silakan masuk dengan PIN.' });
     if (sweep()) { await store.save(db, loadedRev, {}); }
     return json(200, publicState(sess.player_id));
   }
@@ -907,6 +958,7 @@ function publicState(pid) {
       await loadDb();
       const me = db.players.find(p => p.player_id === sess.player_id);
       if (!me) return json(401, { ok: false, code: 'AUTH', error: 'Sesi tidak valid. Silakan masuk lagi.' });
+      if (me.is_active === false) return json(401, { ok: false, code: 'AUTH', error: 'Akun Anda dinonaktifkan. Hubungi ketua liga.' });
       const loadedJson = JSON.stringify(db);   // keadaan sebelum perintah (untuk backup)
       sweep();
       const ctx = { body, ip: req.ip, pid: me.player_id, actor: me.display_name, payload: body.payload && typeof body.payload === 'object' ? body.payload : {} };
@@ -929,7 +981,7 @@ function publicState(pid) {
         db.rev++;
         const saved = await store.save(db, loadedRev, { backup: !!result.backup, prev: loadedJson });
         if (!saved) continue;   // data berubah oleh orang lain saat ini: ulangi dari data terbaru
-        if (needPrune) { needPrune = false; await store.session.prune(db.players.map(p => p.player_id)); }
+        if (needPrune) { needPrune = false; await store.session.prune(db.players.filter(p => p.is_active !== false).map(p => p.player_id)); }
         autoSync();
         return json(200, { ok: true, data: result.data || {}, state: publicState(ctx.pid) });
       } catch (e) {
@@ -945,7 +997,7 @@ function publicState(pid) {
   async function handle(req) {
     try {
       const route = req.route;
-      if (route === 'ping') { const rev = await store.getRev(); return json(200, { ok: true, rev }); }
+      if (route === 'ping') { const rev = await store.getRev(); return json(200, { ok: true, rev, ip_detected: !!req.ip && req.ip !== 'unknown' }); }
       if (route === 'login' && req.method === 'POST') return await loginRoute(req);
       if (route === 'logout' && req.method === 'POST') {
         const sess = await sessionFor(req.token);

@@ -77,7 +77,7 @@ function initializeSheets(ss) {
     },
     {
       name: "03_Data_Sesi",
-      headers: ["Session ID", "Season ID", "Tanggal Sesi", "Label Sesi", "Status", "Catatan"]
+      headers: ["Session ID", "Season ID", "Tanggal Sesi", "Label Sesi", "Status", "Catatan", "Lokasi"]
     },
     {
       name: "04_Input_Pertandingan",
@@ -108,6 +108,18 @@ function initializeSheets(ss) {
       headerRange.setBackground("#1E293B");
       headerRange.setFontColor("#FFFFFF");
       sheet.setFrozenRows(1);
+    } else {
+      // Sheet lama: perbarui judul kolom bila ada kolom baru (misalnya "Lokasi"); isi data tidak disentuh
+      var current = sheet.getRange(1, 1, 1, item.headers.length).getValues()[0];
+      var same = true;
+      for (var c = 0; c < item.headers.length; c++) { if (String(current[c]) !== item.headers[c]) { same = false; break; } }
+      if (!same) {
+        var hr = sheet.getRange(1, 1, 1, item.headers.length);
+        hr.setValues([item.headers]);
+        hr.setFontWeight("bold");
+        hr.setBackground("#1E293B");
+        hr.setFontColor("#FFFFFF");
+      }
     }
   }
 }
@@ -134,7 +146,7 @@ function syncAllData(ss, data) {
     var sRows = [];
     for (var j = 0; j < data.sessions.length; j++) {
       var s = data.sessions[j];
-      sRows.push([s.session_id, s.season_id, s.session_date, s.session_label || "", s.status || "active", s.notes || ""]);
+      sRows.push([s.session_id, s.season_id, s.session_date, s.session_label || "", s.status || "active", s.notes || "", s.location || ""]);
     }
     if (sRows.length > 0) {
       sSheet.getRange(2, 1, sRows.length, sRows[0].length).setValues(sRows);

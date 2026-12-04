@@ -15,10 +15,17 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
   
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tailwind CSS: file tailwind.css dibangun otomatis oleh workflow Pages (lihat tailwind.config.cjs).
+       Bila file itu tidak ada (misalnya dijalankan lokal tanpa build), otomatis memakai Tailwind CDN seperti sebelumnya. -->
   <script>
-    tailwind.config = {
+    window.__dlTailwindFallback = function () {
+      if (window.__dlTailwindFallbackDone) return;
+      window.__dlTailwindFallbackDone = true;
+      var sc = document.createElement('script');
+      sc.src = 'https://cdn.tailwindcss.com';
+      sc.onload = function () {
+        // Isi konfigurasi ini harus sama dengan tailwind.config.cjs
+        tailwind.config = {
       theme: {
         extend: {
           fontFamily: {
@@ -48,8 +55,12 @@
           }
         }
       }
-    }
+    };
+      };
+      document.head.appendChild(sc);
+    };
   </script>
+  <link rel="stylesheet" href="tailwind.css" onerror="window.__dlTailwindFallback && window.__dlTailwindFallback()">
   <style>
     body {
       font-family: 'Plus Jakarta Sans', sans-serif;

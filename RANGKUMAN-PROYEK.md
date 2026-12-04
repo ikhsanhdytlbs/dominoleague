@@ -12,6 +12,7 @@ Domino League adalah aplikasi web untuk mencatat skor sesi nongkrong permainan d
 
 Fitur utama:
 
+- Akun nonaktif tidak bisa masuk; pemain tanpa riwayat bisa dihapus; Cadangan Otomatis Server bisa dipulihkan dari Pengaturan tanpa SQL.
 - Kotak "Pemuncak Domino Champion" di header sudah dihapus (permintaan pemilik); pemuncak tetap tampil di kartu Dominasi Klasemen pada Dashboard.
 - Layar PIN dibuat besar (tombol angka 80 px, titik PIN besar, bisa digulir di layar pendek).
 - Dashboard dengan kartu Aktivitas (game per lokasi nongkrong), Dominasi Klasemen (pemuncak, tren), Rasio dan Efisiensi, Musim Aktif, serta MVP Hari Ini (karakter domino beranimasi).
@@ -131,7 +132,7 @@ Login:
 - PIN sendiri: 5 atau 6 angka, unik antar pemain (sehingga tidak pernah bentrok dengan PIN bawaan). Diubah lewat chip nama di kanan atas, Ubah PIN. Setelah diganti, PIN bawaan tidak berlaku lagi untuk pemain itu.
 - Lupa PIN: ketua liga mereset lewat form pemain, memakai kata sandi paksa; PIN kembali ke bawaan.
 - PIN disimpan sebagai HMAC-SHA256 dengan rahasia server (bukan teks biasa). Pemain tidak dapat login sebagai pemain yang tidak ada.
-- Pemain nonaktif saat ini **masih bisa login** (lihat bagian 13).
+- Pemain nonaktif **tidak bisa login** (PIN bawaan maupun PIN sendiri) dan sesi login yang sedang berjalan langsung dibatalkan. Akun sendiri tidak bisa dinonaktifkan.
 
 Siapa boleh apa:
 
@@ -145,6 +146,8 @@ Siapa boleh apa:
 | Hapus sesi kosong | Pemain yang login |
 | Hapus sesi berisi game | Hanya kata sandi paksa dan alasan; menghapus sesi dan semua game di dalamnya; backup otomatis dibuat dulu |
 | Reset PIN, unduh cadangan JSON | Kata sandi paksa dan alasan |
+| Lihat daftar dan pulihkan Cadangan Otomatis Server (40 salinan) | Kata sandi paksa; memulihkan juga wajib ketik FINAL; PIN semua pemain kembali ke bawaan; tercatat PAKSA |
+| Hapus pemain tanpa riwayat | Ketik "FINAL" |
 | Pengaturan sinkronisasi Google Sheets: saklar Auto-Sync, simpan URL webhook, Uji Koneksi, Sinkronkan Seluruh Data | Kata sandi paksa saja (tanpa alasan, tanpa FINAL); tercatat PAKSA di Riwayat untuk perubahan pengaturan |
 | Finalisasi, buka kunci season, reset ke data asli, muat demo, impor data lama, ubah ambang batas minimal | Ketik "FINAL" (kalimat di kotak: Jika Anda yakin dengan perubahan, ketik "FINAL" di box bawah ini) |
 
@@ -183,9 +186,9 @@ Endpoint (Edge Function menentukan rute dari segmen terakhir alamat; server Node
 - `POST login` dengan `{pin}` memberi `{ok, token, player}`
 - `POST logout`
 - `GET state?rev=N` memberi state penuh, atau `{unchanged:true}`; butuh header `X-Session` (`Authorization: Bearer` diterima sebagai cadangan)
-- `POST command` dengan `{command, payload, mode?, password?, reason?, confirm?}`; balasan `{ok, data, state}`. Pada galat, balasan membawa `code` dan `error` (dan `state` terbaru). Kode yang sering: `AUTH`, `BAD_PIN`, `LOCKED`, `NEEDS_APPROVAL`, `NEED_FINAL`, `BAD_PASSWORD`, `FORCE_DISABLED`, `REASON_REQUIRED`, `SEASON_LOCKED`, `SESSION_HAS_GAMES`, `PENDING_EXISTS`, `SELF_VOTE`, `NOT_ELIGIBLE`, `ALREADY_VOTED`, `NOT_PENDING`, `SESSION_CLOSED`.
+- `POST command` dengan `{command, payload, mode?, password?, reason?, confirm?}`; balasan `{ok, data, state}`. Pada galat, balasan membawa `code` dan `error` (dan `state` terbaru). Kode yang sering: `AUTH`, `BAD_PIN`, `LOCKED`, `NEEDS_APPROVAL`, `NEED_FINAL`, `BAD_PASSWORD`, `FORCE_DISABLED`, `REASON_REQUIRED`, `SEASON_LOCKED`, `SESSION_HAS_GAMES`, `PENDING_EXISTS`, `SELF_VOTE`, `NOT_ELIGIBLE`, `ALREADY_VOTED`, `NOT_PENDING`, `SESSION_CLOSED`, `BAD_MODE`, `SELF`, `HAS_HISTORY`, `MIN_PLAYERS`, `NO_BACKUP`, `RATE`.
 
-Perintah (`COMMANDS`): `add_match`, `edit_match`, `delete_match`, `restore_match`, `vote`, `cancel_proposal`, `add_session`, `edit_session`, `delete_session`, `toggle_session`, `add_player`, `rename_player`, `toggle_player`, `change_pin`, `reset_pin`, `export_all`, `create_season`, `finalize_season`, `reopen_season`, `update_settings`, `reset_real`, `load_demo`, `import_legacy`. Ditambah `ping_sheets` dan `sync_sheets` (tanpa mengubah data; keduanya wajib `mode: force` dengan kata sandi). `update_settings` untuk kunci sinkronisasi (`auto_sync_sheets`, `sheets_webhook_url`) juga wajib `mode: force`; untuk ambang batas cukup `confirm: FINAL`. Kode galat baru: `BAD_MODE` bila mode paksa tidak dikirim.
+Perintah (`COMMANDS`): `add_match`, `edit_match`, `delete_match`, `restore_match`, `vote`, `cancel_proposal`, `add_session`, `edit_session`, `delete_session`, `toggle_session`, `add_player`, `rename_player`, `toggle_player`, `change_pin`, `reset_pin`, `export_all`, `list_backups`, `restore_backup`, `delete_player`, `create_season`, `finalize_season`, `reopen_season`, `update_settings`, `reset_real`, `load_demo`, `import_legacy`. Ditambah `ping_sheets` dan `sync_sheets` (tanpa mengubah data; keduanya wajib `mode: force` dengan kata sandi). `update_settings` untuk kunci sinkronisasi (`auto_sync_sheets`, `sheets_webhook_url`) juga wajib `mode: force`; untuk ambang batas cukup `confirm: FINAL`. Kode galat baru: `BAD_MODE` bila mode paksa tidak dikirim.
 
 Mode pada perintah ubah game: `direct` (koreksi cepat pembuat), `propose` (usulan), `force` (kata sandi paksa).
 
@@ -213,7 +216,7 @@ Data awal: jika tidak ada data, instalasi baru dimulai dengan data contoh `[DEMO
 
 Akar proyek:
 
-- `index.html`, `app.js` (tampilan dan logika klien, sekitar 3.100 baris), `dominoLogic.js` (statistik, penghargaan, MVP, aktivitas, tren; murni, dipakai klien dan server), `demoData.js`, `favicon.svg`, `google-apps-script.js`
+- `index.html`, `app.js` (tampilan dan logika klien, sekitar 3.100 baris), `dominoLogic.js` (statistik, penghargaan, MVP, aktivitas, tren; murni, dipakai klien dan server), `demoData.js`, `favicon.svg`, `google-apps-script.js`, `tailwind.config.cjs` dan `tailwind.input.css` (pembangun CSS; hasilnya `tailwind.css` dibuat oleh workflow Pages, bukan disimpan di repositori)
 - `server.cjs`: pembungkus HTTP untuk cara A (tanpa dependensi)
 - `package.json` (skrip: `start`, `sync`, `test`; `"type": "module"`, Node 18 atau lebih)
 - `config.example.js` (salin menjadi `config.js`; isi `API_URL`), `config.example.json` (salin menjadi `config.local.json`; isi `force_password`), `.gitignore`
@@ -263,14 +266,14 @@ node scripts/smoke-test.mjs https://<REF>.supabase.co/functions/v1/api --origin 
 
 Perintah: `npm test` menjalankan semua suite pada dua target: `node` (server Node) dan `edge` (Edge Function dengan Supabase tiruan). Jumlah pemeriksaan pada uji terakhir (semua lulus):
 
-- Target node: `mvp` 18, `server` 66, `sessions` 27, `initial-data` 5, `client-login` 44, `client-features` 42, `dashboard` 53, `modals` 93.
-- Target edge: `server` 63 (tiga uji khusus file statis dilewati), `sessions` 27, `initial-data` 5, `client-login` 44, `client-features` 42, `dashboard` 53, `modals` 93, `keys` 15 (kunci Supabase format baru dan lama).
+- Target node: `mvp` 18, `server` 77, `admin` 28, `sessions` 27, `initial-data` 5, `client-login` 46, `client-features` 71, `dashboard` 53, `modals` 93.
+- Target edge: `server` 74 (tiga uji khusus file statis dilewati), `admin` 28, `sessions` 27, `initial-data` 5, `client-login` 46, `client-features` 71, `dashboard` 53, `modals` 93, `keys` 15 (kunci Supabase format baru dan lama).
 - Uji browser sungguhan di Chromium (`bash test/e2e-browser.sh`, butuh Python dan Playwright): 38 lulus pada skenario normal (tampilan dan API di dua alamat berbeda, dua "HP" saling melihat perubahan, pengesahan lintas perangkat, menu samping, pop-up, dashboard tanpa NaN) dan 3 lulus pada skenario CORS salah (browser memblokir dengan pesan jelas).
 - Uji asap terhadap deployment asli: 18 lulus.
 
 Perkakas uji: `test/helpers.mjs` (menjalankan target), `test/mock-postgrest.mjs` (PostgREST tiruan yang ketat: menolak kolom atau filter tak dikenal, meniru aturan kunci Supabase), `test/edge-harness.mjs` (menjalankan `supabase/functions/api/index.ts` sebagai server HTTP di Node), `test/e2e-browser.*`.
 
-Yang belum bisa diuji oleh pengembang: SQL di Postgres asli dan runtime Edge Function asli (diverifikasi oleh smoke test pemilik), workflow GitHub Actions, dan tampilan akhir dengan Tailwind CDN (lingkungan pengembang tidak punya internet; uji browser memakai CSS tiruan untuk bagian yang diuji). Uji klien memakai DOM tiruan; uji browser melengkapi.
+Yang belum bisa diuji oleh pengembang: SQL di Postgres asli dan runtime Edge Function asli (diverifikasi oleh smoke test pemilik), workflow GitHub Actions, hasil build Tailwind di GitHub Actions, dan tampilan akhir (lingkungan pengembang tidak punya internet; uji browser memakai CSS tiruan untuk bagian yang diuji). Uji klien memakai DOM tiruan; uji browser melengkapi.
 
 ---
 
@@ -309,27 +312,23 @@ Yang belum bisa diuji oleh pengembang: SQL di Postgres asli dan runtime Edge Fun
 ## 14. Keterbatasan dan risiko yang diketahui
 
 - PIN bawaan mudah ditebak; pada situs publik ini risiko nyata sampai semua pemain mengganti PIN. Pemain bawaan yang tidak dipakai tetap bisa dimasuki dengan PIN bawaannya.
-- Pemain nonaktif masih bisa login (pilihan awal). Pengerasan yang ditawarkan tetapi belum dikerjakan: akun nonaktif tidak bisa login.
-- Pembatas percobaan membaca alamat IP dari header `x-forwarded-for`. Belum terbukti bahwa Supabase meneruskan IP asli; bila tidak, semua orang berbagi satu batas dan banyak PIN salah dari satu orang menahan login semua orang beberapa menit.
-- Tidak ada fitur menghapus pemain (hanya menonaktifkan). Tidak ada log keluar paksa untuk semua sesi selain mereset data.
+- Pemain nonaktif tidak bisa masuk (sudah dikerjakan). Pemain nonaktif tetap tampil di data lama dan statistik.
+- Pembatas percobaan membaca alamat IP dari `cf-connecting-ip` (diisi Cloudflare, tidak bisa dipalsukan), lalu `x-real-ip`, lalu `x-forwarded-for` (cadangan; klien bisa memalsukannya). Belum terbukti di Supabase asli header mana yang terisi: `smoke-test.mjs` kini melapor `ip_detected` dari `/ping`. Jaring pengaman: batas total 200 percobaan masuk per 10 menit dari siapa pun, dan bila IP tidak terdeteksi batas per-IP dilonggarkan dari 12 menjadi 60 salah per 3 menit agar satu orang tidak mengunci semua.
+- Hapus pemain hanya untuk pemain tanpa riwayat apa pun (ketik FINAL; minimal 4 pemain aktif harus tersisa; akun sendiri tidak bisa dihapus). Pemain yang sudah pernah bermain hanya bisa dinonaktifkan. Tidak ada log keluar paksa untuk semua sesi selain mereset data.
 - Supabase gratis: proyek dijeda bila aktivitas sangat sedikit seminggu (workflow jaga-aktif membantu tetapi bukan jaminan; GitHub bisa menonaktifkan workflow terjadwal pada repositori yang lama tanpa aktivitas); tidak ada cadangan otomatis yang bisa diandalkan, jadi Unduh Cadangan mingguan ke tempat lain sangat disarankan.
-- Sinkron Google Sheets: kolom lokasi sesi belum dikirim; tiap perubahan mengirim data penuh.
+- Sinkron Google Sheets: kolom Lokasi (kolom G di sheet `03_Data_Sesi`) kini dikirim, tetapi hanya setelah pemilik menempel skrip terbaru dan men-deploy ulang (Deploy, Manage deployments, ikon pensil, Version: New version, Deploy). Tiap perubahan tetap mengirim data penuh.
 - Perubahan bersamaan ditangani dengan percobaan ulang (maksimal 5), pada beban sangat tinggi bisa mengembalikan galat "sibuk".
 - Sesi login Supabase tersimpan di database (bertahan saat fungsi restart); pada server Node, restart memaksa semua orang masuk lagi.
-- Tampilan bergantung pada Tailwind CDN saat dibuka (butuh internet). Tidak ada proses build.
+- CSS dibangun oleh workflow Pages (`tailwindcss@3.4.17`, `tailwind.config.cjs`) menjadi `tailwind.css`. Bila build gagal atau file tidak ada (misalnya dijalankan lokal), `index.html` otomatis memuat Tailwind CDN. Bagian ini belum teruji di lingkungan pengembang (tanpa internet): pemilik perlu memeriksa tampilan setelah deploy. Tidak ada proses build untuk JavaScript.
 - Zona waktu: "hari ini" dan jam game mengikuti `TIMEZONE` server (bawaan Asia/Jakarta), bukan perangkat.
 
 ---
 
 ## 15. Pekerjaan lanjutan (usulan)
 
-- Akun pemain nonaktif tidak bisa login, dan opsi menghapus pemain tanpa riwayat.
-- Kirim kolom lokasi ke Google Sheets.
-- Verifikasi pembatas IP pada Supabase (bila ternyata semua IP sama, cari header yang benar) dan uji di HP sungguhan.
-- Pembaruan langsung tanpa polling (misalnya Supabase Realtime lewat saluran broadcast) bila kuota atau kecepatan menjadi masalah.
-- Mengganti Tailwind CDN dengan CSS terbangun agar tidak bergantung internet dan mempercepat muat.
+- Pembaruan langsung tanpa polling (Supabase Realtime lewat WebSocket) sengaja belum dikerjakan: tidak bisa diuji tanpa Supabase asli dan internet; polling 15 detik dengan pemeriksaan nomor revisi sudah cukup. Dikerjakan hanya bila kuota atau kecepatan menjadi masalah.
+- Memeriksa hasil build Tailwind di situs yang tayang dan hasil `ip_detected` pada uji asap (lihat bagian 14).
 - Memperbarui versi action GitHub dan menyematkan versi Supabase CLI.
-- Pemulihan dari cadangan lewat antarmuka bagi pemilik tanpa SQL.
 - Fitur turunan yang mungkin diminta: statistik per lokasi, ekspor PDF klasemen, notifikasi usulan menunggu pengesahan.
 
 ---

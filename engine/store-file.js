@@ -62,6 +62,22 @@ export function createFileStore({ dataDir, backupKeep = 40 }) {
       cache = { json, rev: Number(doc.rev) || 0 };
       return true;
     },
+    // Cadangan otomatis: daftar dan baca (id = nama berkas di folder backups)
+    async listBackups() {
+      if (!fs.existsSync(backupDir)) return [];
+      return fs.readdirSync(backupDir).filter(f => /^database-[\w.-]+\.json$/.test(f)).sort().reverse().slice(0, 40).map(f => {
+        let rev = null;
+        try { rev = Number(JSON.parse(fs.readFileSync(path.join(backupDir, f), 'utf8')).rev) || null; } catch (_) { /* abaikan */ }
+        return { id: f, at: fs.statSync(path.join(backupDir, f)).mtime.toISOString(), rev, reason: '' };
+      });
+    },
+    async getBackup(id) {
+      const f = String(id || '');
+      if (!/^database-[\w.-]+\.json$/.test(f)) return null;
+      const full = path.join(backupDir, f);
+      if (!fs.existsSync(full)) return null;
+      try { return JSON.parse(fs.readFileSync(full, 'utf8')); } catch (_) { return null; }
+    },
     session: {
       async create(hash, playerId, expires) { sessions.set(hash, { player_id: playerId, expires }); },
       async get(hash) { return sessions.get(hash) || null; },
