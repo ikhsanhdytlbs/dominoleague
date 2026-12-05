@@ -127,30 +127,36 @@
     .pg-red { position: absolute; inset: 0; background: repeating-linear-gradient(118deg, rgba(255,255,255,.05) 0 .25cqw, transparent .25cqw 1.1cqw), radial-gradient(circle at 25% 15%, #d32f2f, #a91818 72%); }
     .pg-panel { position: absolute; inset: 4cqw; background: radial-gradient(ellipse at 18% 92%, #ececec 0, transparent 52%), radial-gradient(ellipse at 88% 22%, #f2f2f2 0, transparent 48%), #fff; }
     .pg-frame { position: absolute; inset: 5.8cqw; border: .3cqw solid #d4a83c; }
-    .pg-corner { position: absolute; width: 17.5cqw; height: 17.5cqw; pointer-events: none; }
+    .pg-corner { position: absolute; width: 19.4cqw; height: 19.4cqw; pointer-events: none; overflow: hidden; }
     .pg-corner.tl { top: -.3cqw; left: -.3cqw; }
     .pg-corner.tr { top: -.3cqw; right: -.3cqw; transform: scaleX(-1); }
     .pg-corner.bl { bottom: -.3cqw; left: -.3cqw; transform: scaleY(-1); }
     .pg-corner.br { bottom: -.3cqw; right: -.3cqw; transform: scale(-1, -1); }
-    .pg-content { position: absolute; inset: 7.6cqw 9cqw 7.4cqw; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; }
-    .pg-head { display: flex; align-items: center; justify-content: center; gap: 2cqw; width: 50cqw; }
-    .pg-emblem { flex: none; height: 8cqw; width: auto; }
-    .pg-league { flex: 0 1 auto; font-size: 3.1cqw; line-height: 1.08; letter-spacing: .02em; font-weight: 600; color: #111; word-break: break-word; }
-    .pg-season { flex: none; display: flex; flex-direction: column; align-items: flex-start; color: #b91c1c; font-weight: 700; line-height: 1; }
-    .pg-season-year { font-size: 3.6cqw; }
-    .pg-season-label { font-size: 1.15cqw; letter-spacing: .08em; }
-    .pg-title { margin: 1.5cqw 0 0; font-size: 4.7cqw; line-height: 1; font-weight: 700; letter-spacing: .02em; color: #b00d0d; }
-    .pg-nomor { margin: 0; font-size: 1.85cqw; font-weight: 500; }
-    .pg-given { margin: 0; font-size: 1.6cqw; font-weight: 700; }
-    .pg-name { margin: 0; font-family: 'Great Vibes', 'Brush Script MT', cursive; font-size: 7.4cqw; line-height: 1.05; color: #b00d0d; max-width: 70cqw; word-break: break-word; }
-    .pg-name.pg-name-m { font-size: 6cqw; }
-    .pg-name.pg-name-s { font-size: 4.6cqw; }
-    .pg-rule { width: 38cqw; height: 0; border-top: .12cqw solid #bdbdbd; margin-top: -.6cqw; }
-    .pg-for { margin: 0; font-size: 1.65cqw; font-weight: 700; }
-    .pg-desc { margin: 0; max-width: 64cqw; font-size: 1.75cqw; line-height: 1.38; font-weight: 500; }
-    .pg-date { margin: 0; font-size: 1.75cqw; font-weight: 500; }
-    .pg-sign-label { margin: 0 0 -1.2cqw; font-size: 1.2cqw; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; color: #555; }
-    .pg-sign { margin: 0; font-size: 1.75cqw; font-weight: 700; }
+    .pg-content { position: absolute; inset: 7.2cqw 9cqw 6.4cqw; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; }
+    .pg-head { display: flex; align-items: center; justify-content: center; gap: 2cqw; width: 46cqw; }
+    .pg-emblem { flex: none; width: 7.8cqw; height: 7.8cqw; filter: drop-shadow(0 .15cqw .25cqw rgba(120,80,0,.25)); }
+    .pg-league { flex: 1 1 auto; font-size: 2.7cqw; line-height: 1.12; letter-spacing: .09em; font-weight: 700; color: #1c1917; text-transform: uppercase; text-align: center; word-break: break-word; }
+    .pg-season { flex: none; width: 7cqw; height: 7cqw; border-radius: 50%; border: .22cqw double #b91c1c; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #b91c1c; font-weight: 700; line-height: 1; }
+    .pg-season-year { font-size: 2.2cqw; letter-spacing: .02em; }
+    .pg-season-label { margin-top: .35cqw; font-size: .95cqw; letter-spacing: .14em; }
+    .pg-main { display: flex; flex-direction: column; align-items: center; width: 100%; gap: .9cqw; }
+    .pg-title { margin: 0; font-size: 4.9cqw; line-height: 1; font-weight: 700; letter-spacing: .06em; color: #b00d0d; }
+    .pg-divider { width: 22cqw; height: auto; margin: .1cqw 0 .3cqw; }
+    .pg-nomor { margin: 0; font-size: 1.75cqw; font-style: italic; letter-spacing: .04em; font-weight: 600; color: #44403c; }
+    .pg-given { margin: .9cqw 0 0; font-size: 1.55cqw; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #44403c; }
+    .pg-name { margin: 0; font-family: 'Great Vibes', 'Brush Script MT', cursive; font-size: 8.2cqw; line-height: 1.1; color: #b00d0d; max-width: 72cqw; word-break: break-word; }
+    .pg-name.pg-name-m { font-size: 6.2cqw; }
+    .pg-name.pg-name-s { font-size: 4.8cqw; }
+    .pg-rule { width: 40cqw; height: .12cqw; margin: -.3cqw 0 .6cqw; background: linear-gradient(90deg, transparent, #d4a843 20%, #d4a843 80%, transparent); }
+    .pg-for { margin: 0; font-size: 1.55cqw; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #44403c; }
+    .pg-desc { margin: 0; max-width: 58cqw; font-size: 1.85cqw; line-height: 1.45; font-weight: 500; color: #292524; }
+    .pg-desc strong { color: #b00d0d; font-weight: 700; letter-spacing: .03em; }
+    .pg-score { font-style: italic; color: #57534e; }
+    .pg-foot { display: flex; flex-direction: column; align-items: center; width: 100%; }
+    .pg-date { margin: 0 0 1.6cqw; font-size: 1.75cqw; font-weight: 600; color: #292524; }
+    .pg-sign-line { width: 22cqw; height: .12cqw; background: #78716c; }
+    .pg-sign { margin: .5cqw 0 0; font-size: 2cqw; font-weight: 700; color: #1c1917; }
+    .pg-sign-label { margin: .1cqw 0 0; font-size: 1.15cqw; letter-spacing: .16em; text-transform: uppercase; font-weight: 600; color: #78716c; }
 
     @page { size: A4 landscape; margin: 0; }
     @media print {

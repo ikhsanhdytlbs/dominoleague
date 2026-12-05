@@ -2670,33 +2670,37 @@ ${domAxis}
     return map[id] || '🏆';
   }
 
-  // Sudut hias piagam (gambar untuk pojok kiri atas; tiga pojok lain dibalik lewat CSS)
+  // Hiasan sudut piagam (pojok kiri atas; tiga pojok lain dibalik lewat CSS). Titik (0,0) = sudut bingkai emas.
   piagamCornerSvg() {
-    const gold = '#D4A83C';
-    const rays = [14, 24, 34, 56, 66, 76].map(deg => { const r = deg * Math.PI / 180; return `<line x1="${(78 * Math.cos(r)).toFixed(1)}" y1="${(78 * Math.sin(r)).toFixed(1)}" x2="${(132 * Math.cos(r)).toFixed(1)}" y2="${(132 * Math.sin(r)).toFixed(1)}"/>`; }).join('');
-    return `<svg class="pg-corner" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
-      <path d="M0 0H200A200 200 0 0 1 0 200Z" fill="#fff"/>
-      <g fill="none" stroke="${gold}" stroke-width="3">
-        <path d="M200 0A200 200 0 0 1 0 200"/>
-        <path d="M168 0A168 168 0 0 1 0 168" stroke-width="1.6" stroke-dasharray="9 7"/>
-        <circle cx="0" cy="0" r="52"/><circle cx="0" cy="0" r="34" stroke-width="2"/>
-        <circle cx="100" cy="0" r="30"/><circle cx="100" cy="0" r="18" stroke-width="2"/>
-        <circle cx="0" cy="100" r="30"/><circle cx="0" cy="100" r="18" stroke-width="2"/>
-        <g stroke-width="2.2" stroke-linecap="round">${rays}</g>
+    const g = '#D4A843';
+    const rays = [12, 23, 34, 45, 56, 67, 78].map(deg => { const r = deg * Math.PI / 180; return `<line x1="${(15 * Math.cos(r)).toFixed(1)}" y1="${(15 * Math.sin(r)).toFixed(1)}" x2="${(46 * Math.cos(r)).toFixed(1)}" y2="${(46 * Math.sin(r)).toFixed(1)}"/>`; }).join('');
+    return `<svg class="pg-corner" viewBox="0 0 214 214" aria-hidden="true" focusable="false">
+      <g fill="none" stroke="${g}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M200 0V10Q200 22 188 22L150 22A185 185 0 0 0 22 150L22 188Q22 200 10 200H0"/>
+        <path d="M82 34A205 205 0 0 0 34 82" stroke-width="2" stroke-dasharray="7 6"/>
+        <path d="M52 0A52 52 0 0 1 0 52"/><path d="M62 0A62 62 0 0 1 0 62" stroke-width="2"/>
+        <circle cx="105" cy="0" r="38"/><circle cx="105" cy="0" r="26" stroke-width="2.2"/>
+        <circle cx="0" cy="105" r="38"/><circle cx="0" cy="105" r="26" stroke-width="2.2"/>
+        <g stroke-width="2.2">${rays}</g>
       </g>
-      <g fill="${gold}"><circle cx="0" cy="0" r="12"/><circle cx="100" cy="0" r="7"/><circle cx="0" cy="100" r="7"/></g>
+      <g fill="${g}"><path d="M0 0H10A10 10 0 0 1 0 10Z"/><circle cx="105" cy="0" r="10"/><circle cx="0" cy="105" r="10"/></g>
     </svg>`;
   }
 
-  // Lambang domino untuk kop piagam (kartu domino 6-5 dengan titik merah)
+  // Lambang liga: medali bulat berbingkai emas berisi kartu domino
   piagamEmblemSvg() {
-    const pip = (x, y) => `<circle cx="${x}" cy="${y}" r="4.2" fill="#B91C1C"/>`;
-    const top = [[16, 14], [32, 14], [16, 26], [32, 26], [16, 38], [32, 38]].map(([x, y]) => pip(x, y)).join('');
-    const bottom = [[16, 62], [32, 62], [24, 70], [16, 78], [32, 78]].map(([x, y]) => pip(x, y)).join('');
-    return `<svg viewBox="0 0 48 96" class="pg-emblem" aria-hidden="true" focusable="false">
-      <rect x="2" y="2" width="44" height="92" rx="9" fill="#FACC15" stroke="#B8860B" stroke-width="3"/>
-      <line x1="8" y1="48" x2="40" y2="48" stroke="#B8860B" stroke-width="3" stroke-linecap="round"/>
-      ${top}${bottom}
+    const pip = (x, y) => `<circle cx="${x}" cy="${y}" r="2.3" fill="#B91C1C"/>`;
+    const half = [[-5.2, -17], [5.2, -17], [-5.2, -10.5], [5.2, -10.5], [-5.2, -4], [5.2, -4]];
+    const pips = half.map(([x, y]) => pip(x, y)).join('') + half.map(([x, y]) => pip(x, -y)).join('');
+    return `<svg viewBox="0 0 80 80" class="pg-emblem" aria-hidden="true" focusable="false">
+      <defs><linearGradient id="pgGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FBE08A"/><stop offset="1" stop-color="#E0B33C"/></linearGradient></defs>
+      <circle cx="40" cy="40" r="37.5" fill="#fff" stroke="#D4A843" stroke-width="3"/>
+      <circle cx="40" cy="40" r="32" fill="none" stroke="#D4A843" stroke-width="1.1"/>
+      <g transform="translate(40 40)">
+        <rect x="-13" y="-25" width="26" height="50" rx="6" fill="url(#pgGold)" stroke="#B8860B" stroke-width="1.8"/>
+        <line x1="-9" y1="0" x2="9" y2="0" stroke="#B8860B" stroke-width="1.8" stroke-linecap="round"/>
+        ${pips}
+      </g>
     </svg>`;
   }
 
@@ -2742,16 +2746,22 @@ ${domAxis}
                   <div class="pg-league">${league}</div>
                   <div class="pg-season"><span class="pg-season-year">${this.esc(year)}</span><span class="pg-season-label">SEASON</span></div>
                 </div>
-                <h2 class="pg-title">PIAGAM PENGHARGAAN</h2>
-                <p class="pg-nomor">Nomor: ${nomor}</p>
-                <p class="pg-given">Diberikan Kepada:</p>
-                <p class="pg-name ${nameSize}">${winnerName}</p>
-                <div class="pg-rule"></div>
-                <p class="pg-for">Atas Pencapaiannya Sebagai</p>
-                <p class="pg-desc"><strong>${title}</strong> pada ${seasonName}. ${desc} (Pencapaian: ${value})</p>
-                <p class="pg-date">${this.esc(dateStr)}</p>
-                <p class="pg-sign-label">Ketua / Penyelenggara</p>
-                <p class="pg-sign">${organizer}</p>
+                <div class="pg-main">
+                  <h2 class="pg-title">PIAGAM PENGHARGAAN</h2>
+                  <svg class="pg-divider" viewBox="0 0 200 12" aria-hidden="true" focusable="false"><g fill="none" stroke="#D4A843" stroke-width="1.4"><path d="M0 6H86M114 6H200"/></g><path d="M100 1L106 6L100 11L94 6Z" fill="#D4A843"/></svg>
+                  <p class="pg-nomor">Nomor: ${nomor}</p>
+                  <p class="pg-given">Diberikan Kepada:</p>
+                  <p class="pg-name ${nameSize}">${winnerName}</p>
+                  <div class="pg-rule"></div>
+                  <p class="pg-for">Atas Pencapaiannya Sebagai</p>
+                  <p class="pg-desc"><strong>${title}</strong> pada ${seasonName}.<br>${desc} <span class="pg-score">(Pencapaian: ${value})</span></p>
+                </div>
+                <div class="pg-foot">
+                  <p class="pg-date">${this.esc(dateStr)}</p>
+                  <div class="pg-sign-line"></div>
+                  <p class="pg-sign">${organizer}</p>
+                  <p class="pg-sign-label">Ketua / Penyelenggara</p>
+                </div>
               </div>
             </div>
           </div>
