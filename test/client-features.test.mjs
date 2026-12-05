@@ -190,6 +190,50 @@ t('Pulihkan: minta FINAL lalu kata sandi', modal().includes('Kata sandi: Pulihka
 t('Pulihkan: belum ada pemulihan sebelum kata sandi dimasukkan', !app.state.audit_log.some(a => a.action === 'restore_backup'));
 app.askFinal = askedBefore2; app.closeModal();
 
+// ---- notifikasi kartu (pengganti alert) dan tata letak HP ----
+{
+  const made = []; const fakeHost = { children: [], appendChild(el) { this.children.push(el); el.parentNode = this; }, removeChild(el) { this.children = this.children.filter(x => x !== el); } };
+  const oldGet = document.getElementById, oldCreate = document.createElement, oldTimeout = globalThis.setTimeout;
+  document.getElementById = id => id === 'toast-host' ? fakeHost : oldGet(id);
+  document.createElement = () => { const e = { cls: '', attrs: {}, listeners: {}, classList: { add() {} }, setAttribute(k, v) { this.attrs[k] = v; }, addEventListener(n, f) { this.listeners[n] = f; }, parentNode: null }; Object.defineProperty(e, 'className', { get() { return this.cls; }, set(v) { this.cls = v; } }); made.push(e); return e; };
+  globalThis.setTimeout = (f, ms) => 0;
+  alerts = [];
+  app.notify('✅ Perubahan dipaksakan\nTercatat di Riwayat Perubahan.');
+  app.notify('Server tidak terjangkau\nCoba lagi.', 'error');
+  app.notify('Peringatan: Satu game wajib tepat 4 pemain berbeda!');
+  app.notify('Halo biasa');
+  globalThis.setTimeout = oldTimeout; document.getElementById = oldGet; document.createElement = oldCreate;
+  t('notifikasi tampil sebagai kartu (maksimal 3 sekaligus), bukan alert bawaan browser', fakeHost.children.length === 3 && made.length === 4 && alerts.length === 0, alerts);
+  t('notifikasi sukses: judul dan keterangan terpisah, tanpa emoji di teks', made[0].cls.includes('dl-toast-success') && made[0].innerHTML.includes('>Perubahan dipaksakan<') && made[0].innerHTML.includes('Tercatat di Riwayat Perubahan.') && !made[0].innerHTML.includes('✅'), made[0].innerHTML);
+  t('jenis notifikasi: galat, peringatan, info', made[1].cls.includes('dl-toast-error') && made[1].attrs.role === 'alert' && made[2].cls.includes('dl-toast-warn') && made[3].cls.includes('dl-toast-info'));
+  t('notifikasi bisa ditutup dengan sentuhan', typeof made[0].listeners.click === 'function' && made[0].innerHTML.includes('dl-toast-x'));
+  t('teks pengguna di notifikasi di-escape (tanpa HTML liar)', (() => { const m2 = []; document.getElementById = id => id === 'toast-host' ? fakeHost : oldGet(id); document.createElement = () => { const e = { cls: '', classList: { add() {} }, setAttribute() {}, addEventListener() {}, parentNode: null }; Object.defineProperty(e, 'className', { get() { return this.cls; }, set(v) { this.cls = v; } }); m2.push(e); return e; }; globalThis.setTimeout = () => 0; app.notify('<img src=x onerror=alert(1)>'); globalThis.setTimeout = oldTimeout; document.getElementById = oldGet; document.createElement = oldCreate; return !m2[0].innerHTML.includes('<img'); })());
+  const idx = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  t('index.html: tempat notifikasi dan gaya ada', idx.includes('id="toast-host"') && idx.includes('.dl-toast') && idx.includes('prefers-reduced-motion'));
+  t('HP: kontrol header tidak melebarkan halaman (musim penuh lebar, tombol tidak menyusut)', idx.includes('w-full sm:w-auto min-w-0') && idx.includes('flex-1 sm:flex-none min-w-0') && idx.includes('id="season-selector" class="w-full'));
+  t('HP: jendela (modal) tidak melebihi layar dan bisa digulir', idx.includes('.modal-backdrop { overflow-y: auto') && idx.includes('max-width: min(100%, 32rem)') && idx.includes('safe-area-inset-bottom'));
+  t('HP: kolom isian 16px agar iPhone tidak memperbesar layar', idx.includes('font-size: 16px !important'));
+  const appSrc = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+  t('HP: tabel besar punya versi kartu (dashboard dan statistik)', appSrc.includes('md:hidden divide-y') && appSrc.includes('hidden md:block overflow-x-auto') && appSrc.includes('md:hidden space-y-3') && appSrc.includes('hidden md:block bg-white rounded-[26px] overflow-hidden'));
+  t('semua pesan memakai notifikasi kartu (tidak ada alert langsung selain cadangan)', (appSrc.match(/(^|[^.\w])alert\(/g) || []).length === 1);
+}
+
+// ---- Piagam Penghargaan (bukan lagi "sertifikat") ----
+{
+  const calcNow = app.getCalculations(); const aw = calcNow.awards.find(a => a.winners.length);
+  app.closeModal(); app.openPiagamModal(aw.id); const pg = modal();
+  t('piagam: judul, kop, nomor, penerima, uraian, penyelenggara', pg.includes('PIAGAM PENGHARGAAN') && pg.includes('Diberikan Kepada:') && pg.includes('Atas Pencapaiannya Sebagai') && /Nomor: 00\d\/DL\//.test(pg) && pg.includes('pg-league') && pg.includes('Ketua / Penyelenggara') && pg.includes(app.esc(aw.winners[0].name)) && pg.includes(app.esc(aw.title)), pg.slice(0, 300));
+  t('piagam: bingkai merah, panel putih, empat hiasan sudut emas, lambang domino', pg.includes('pg-red') && pg.includes('pg-panel') && pg.includes('pg-frame') && (pg.match(/class="pg-corner (tl|tr|bl|br)"/g) || []).length === 4 && pg.includes('pg-emblem'));
+  t('piagam: tidak ada kata sertifikat di tampilan', !/sertifikat/i.test(pg));
+  const sv = app.state.players[0].display_name; app.state.players[0].display_name = '<img src=x onerror=alert(1)>';
+  const aw2 = app.getCalculations().awards.find(a => a.winners.length && a.winners[0].name.includes('<img')); if (aw2) { app.closeModal(); app.openPiagamModal(aw2.id); t('piagam: nama penerima di-escape', !modal().includes('<img src=x')); } else t('piagam: nama penerima di-escape (tidak jadi pemenang, dilewati)', true);
+  app.state.players[0].display_name = sv; app.closeModal();
+  const srcAll = ['app.js', 'index.html', 'README.md', 'RANGKUMAN-PROYEK.md'].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n');
+  t('tidak ada lagi kata sertifikat di aplikasi dan dokumen', !/sertifikat/i.test(srcAll));
+  const idx3 = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  t('piagam: cetak satu halaman A4 lanskap', idx3.includes('@page { size: A4 landscape; margin: 0; }') && idx3.includes('width: 297mm') && idx3.includes('height: 210mm') && idx3.includes('Great+Vibes'));
+}
+
 // ---- Tailwind terbangun dengan cadangan CDN ----
 const idxHtml0 = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const twCfg = (await import('node:module')).createRequire(import.meta.url)(path.join(ROOT, 'tailwind.config.cjs'));

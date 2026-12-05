@@ -70,7 +70,7 @@ const openers = [
   ['Reset PIN', () => app.openResetPin('PL02')],
   ['Suara pengesahan', () => app.openVoteModal(proposal.id, 'approve')],
   ['Konfirmasi FINAL', () => { app.askFinal('Judul', 'Keterangan'); }],
-  ['Sertifikat', () => app.openCertificateModal(award.id)],
+  ['Piagam', () => app.openPiagamModal(award.id)],
   ['Panduan skrip Sheets', () => app.openScriptGuideModal()]
 ];
 t('prasyarat audit: ada usulan pengesahan dan penghargaan di data', !!proposal && !!award, [!!proposal, !!award]);

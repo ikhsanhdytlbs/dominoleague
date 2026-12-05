@@ -8,7 +8,7 @@ Dokumen ini sengaja tidak memuat rahasia apa pun (kata sandi, token, kunci rahas
 
 ## 1. Ringkasan singkat
 
-Domino League adalah aplikasi web untuk mencatat skor sesi nongkrong permainan domino, menghitung klasemen dan statistik, memberi 8 penghargaan per season, menyimpan arsip season, dan mencetak sertifikat. Pemainnya berganti-ganti, jadi aplikasi dibuat agar siapa saja yang diizinkan bisa masuk dari HP atau komputer mana pun, dengan jejak perubahan yang jelas dan perlindungan terhadap kecurangan atau salah ketik.
+Domino League adalah aplikasi web untuk mencatat skor sesi nongkrong permainan domino, menghitung klasemen dan statistik, memberi 8 penghargaan per season, menyimpan arsip season, dan mencetak piagam. Pemainnya berganti-ganti, jadi aplikasi dibuat agar siapa saja yang diizinkan bisa masuk dari HP atau komputer mana pun, dengan jejak perubahan yang jelas dan perlindungan terhadap kecurangan atau salah ketik.
 
 Fitur utama:
 
@@ -113,7 +113,7 @@ Pengaturan bawaan (`DEFAULT_SETTINGS`): `min_games_champion` 10, `min_games_rate
 7. Most Active Player: total game terbanyak, tanpa syarat minimal.
 8. Most Consistent Player: standar deviasi indeks performa antar-sesi terkecil (minimal 10 game dan 3 sesi).
 
-Penghargaan bisa memiliki beberapa pemenang bila nilainya sama. Sertifikat digital siap cetak tersedia per penghargaan; datanya diambil dari hitungan, bukan dari atribut HTML.
+Penghargaan bisa memiliki beberapa pemenang bila nilainya sama. Piagam digital siap cetak tersedia per penghargaan; datanya diambil dari hitungan, bukan dari atribut HTML.
 
 **MVP Hari Ini** (kartu dashboard): hari yang dinilai adalah hari ini bila sudah ada game, kalau belum hari terbaru yang punya game (judul kartu memakai tanggalnya dan menyatakan "belum ada game hari ini"). Skor memakai rumus PI yang sama, tetapi hanya dari game pada hari itu. Pemain harus memainkan minimal 3 game hari itu (atau sebanyak game terbanyak bila lebih sedikit). Seri diputus oleh kalah paling sedikit, lalu Ratus plus Ribu terbanyak, lalu game terbanyak, lalu nama. Karakter domino melompat bersorak; tertidur bila belum ada game. Animasi mati bila perangkat memilih "kurangi gerakan".
 
@@ -158,7 +158,7 @@ Perlindungan lain:
 - **Database dikunci:** RLS aktif tanpa kebijakan, dan hak akses `anon` dan `authenticated` dicabut. Hanya Edge Function (kunci rahasia) yang bisa mengakses tabel. Diverifikasi oleh smoke test.
 - **Pembatas percobaan** (per alamat IP kecuali disebut): login 12 kali salah mengunci 3 menit; kata sandi paksa 5 kali salah mengunci 5 menit; ganti PIN 5 kali salah mengunci 5 menit per pemain; perintah 240 per menit; sinkron Sheets 10 per menit.
 - **Pembersihan teks:** server membuang karakter `<`, `>`, `"`, backtick, `\` dan karakter kontrol dari nama, label, lokasi, catatan, dan alasan (apostrof dan `&` tetap boleh). Batas panjang: nama pemain 40, label sesi 80, lokasi 60, catatan 200, nama season 80, alasan 200. Berlaku juga pada data impor dan data yang sudah ada.
-- **Tombol sertifikat** tidak lagi menaruh nama di atribut `onclick`.
+- **Tombol piagam** tidak lagi menaruh nama di atribut `onclick`.
 - **URL webhook Google Sheets** disimpan di server, tidak dikirim ke klien (hanya penanda "tersimpan" dan 14 karakter terakhir), dan hanya boleh bertujuan ke `script.google.com` (https), termasuk saat mengikuti redirect.
 - **CORS** dibatasi ke asal pada `ALLOWED_ORIGIN`.
 - **Pop-up tidak menutup karena klik di luar kotak** (lihat bagian 8).
@@ -206,11 +206,18 @@ Data awal: jika tidak ada data, instalasi baru dimulai dengan data contoh `[DEMO
 - Chip akun di kanan atas menampilkan nama pemain yang login dan ID-nya; klik membuka menu akun (Ubah PIN, Keluar).
 - Layar PIN seperti tampilan PIN aplikasi perbankan: titik, tombol angka, Lupa, hapus, dan tombol Masuk. Ikon 🀄 di bagian atas sudah dihapus. Papan angka dan keyboard fisik didukung.
 - **Menu samping:** di layar sempit (kurang dari 1024 piksel) menjadi laci geser yang dibuka tombol ☰ di header dan ditutup dengan ketuk latar gelap, Esc, memilih menu, atau tombol panah di menu. Di layar lebar, tombol panah menyembunyikan menu dan pilihan itu diingat di `localStorage`. CSS-nya ditulis sendiri di `index.html` (tidak bergantung pada kelas responsif Tailwind).
-- **Pop-up (formulir skor, sesi, pemain, season, finalisasi, akun, PIN, pilihan ajukan atau paksa, kata sandi paksa, suara, FINAL, sertifikat, panduan skrip):** hanya ditutup oleh tombolnya sendiri (X, Batal, Tutup, Simpan). Mengetuk di luar kotak membuat kotak bergetar sebentar dan tidak menutup. Esc tidak menutup pop-up. Memuat ulang atau menutup halaman saat ada formulir terbuka memunculkan konfirmasi browser (pada Chrome HP peringatan ini kadang tidak tampil). Tombol Batal dan X menutup tanpa bertanya.
+- **Pop-up (formulir skor, sesi, pemain, season, finalisasi, akun, PIN, pilihan ajukan atau paksa, kata sandi paksa, suara, FINAL, piagam, panduan skrip):** hanya ditutup oleh tombolnya sendiri (X, Batal, Tutup, Simpan). Mengetuk di luar kotak membuat kotak bergetar sebentar dan tidak menutup. Esc tidak menutup pop-up. Memuat ulang atau menutup halaman saat ada formulir terbuka memunculkan konfirmasi browser (pada Chrome HP peringatan ini kadang tidak tampil). Tombol Batal dan X menutup tanpa bertanya.
 - Ekspor CSV (klasemen, pemain, sesi dengan lokasi, game, kalah, kejadian, penghargaan) dengan BOM agar terbaca di Excel.
 - Teks pengguna yang ditampilkan di-escape.
 
 ---
+- **Prioritas HP.** Semua pemain memakai HP, jadi tampilan dirancang untuk lebar 360 sampai 430 px dulu. Halaman tidak boleh lebih lebar dari layar (kontrol header membungkus ke baris sendiri; musim penuh lebar).
+- Tabel besar punya versi kartu di HP (`md:hidden`) dan tabel biasa di layar lebar (`hidden md:block`): Pertandingan Terakhir (Dashboard) dan Statistik. Tabel baru wajib mengikuti pola ini.
+- Jendela (modal) memakai `.modal-backdrop` dengan aturan global di `index.html`: tidak melebihi layar, bisa digulir, hormat area aman (notch). Kolom isian 16 px di HP agar iPhone tidak memperbesar layar. Tombol ikon minimal 36 px di HP.
+- **Notifikasi kartu** (`notify(pesan, jenis)`), bukan `alert` bawaan browser: format "Judul\nKeterangan", jenis `success`/`error`/`warn`/`info` (dikenali dari awalan ✅, atau diberikan eksplisit), maksimal 3 sekaligus, tutup otomatis atau dengan sentuhan. Tanpa elemen `#toast-host` (uji otomatis) otomatis memakai `alert`. Jangan memakai `alert(` langsung di `app.js`.
+- Riwayat Perubahan ditampilkan sebagai garis waktu: dikelompokkan per hari, ikon dan lencana per jenis (PAKSA, ADMIN, dst.), alasan dalam kotak tersendiri.
+- Cara memeriksa tampilan HP tanpa perangkat: Chromium (Playwright) dengan viewport 390 px dan CSS Tailwind hasil build; ukur `scrollWidth` harus sama dengan lebar layar.
+- **Piagam Penghargaan** (`openPiagamModal`; istilah lama sudah diganti di seluruh aplikasi dan dokumen): kertas A4 lanskap bergaya piagam resmi: bingkai merah bertekstur, panel putih, garis emas dengan hiasan sudut, kop (lambang kartu domino, nama liga, tahun season), judul merah "PIAGAM PENGHARGAAN", nomor, nama penerima berhuruf tulisan tangan (Great Vibes), uraian, tanggal, dan penyelenggara. Ukuran semua huruf memakai satuan `cqw` (persen lebar piagam) sehingga pratinjau di HP tinggal mengecil. Cetak/Simpan PDF memakai `@page` A4 lanskap dan harus tetap satu halaman. Nomor piagam: `urutan/DL/ID-season/tahun`. Tidak memakai lambang negara.
 
 ## 9. Struktur file
 
@@ -266,8 +273,8 @@ node scripts/smoke-test.mjs https://<REF>.supabase.co/functions/v1/api --origin 
 
 Perintah: `npm test` menjalankan semua suite pada dua target: `node` (server Node) dan `edge` (Edge Function dengan Supabase tiruan). Jumlah pemeriksaan pada uji terakhir (semua lulus):
 
-- Target node: `mvp` 18, `server` 77, `admin` 28, `sessions` 27, `initial-data` 5, `client-login` 46, `client-features` 71, `dashboard` 53, `modals` 93.
-- Target edge: `server` 74 (tiga uji khusus file statis dilewati), `admin` 28, `sessions` 27, `initial-data` 5, `client-login` 46, `client-features` 71, `dashboard` 53, `modals` 93, `keys` 15 (kunci Supabase format baru dan lama).
+- Target node: `mvp` 18, `server` 77, `admin` 28, `sessions` 27, `initial-data` 5, `client-login` 46, `client-features` 88, `dashboard` 53, `modals` 93.
+- Target edge: `server` 74 (tiga uji khusus file statis dilewati), `admin` 28, `sessions` 27, `initial-data` 5, `client-login` 46, `client-features` 88, `dashboard` 53, `modals` 93, `keys` 15 (kunci Supabase format baru dan lama).
 - Uji browser sungguhan di Chromium (`bash test/e2e-browser.sh`, butuh Python dan Playwright): 38 lulus pada skenario normal (tampilan dan API di dua alamat berbeda, dua "HP" saling melihat perubahan, pengesahan lintas perangkat, menu samping, pop-up, dashboard tanpa NaN) dan 3 lulus pada skenario CORS salah (browser memblokir dengan pesan jelas).
 - Uji asap terhadap deployment asli: 18 lulus.
 

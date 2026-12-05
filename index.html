@@ -13,7 +13,7 @@
   <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&family=Great+Vibes&family=Cormorant+Garamond:wght@500;600;700&display=swap" rel="stylesheet">
   
   <!-- Tailwind CSS: file tailwind.css dibangun otomatis oleh workflow Pages (lihat tailwind.config.cjs).
        Bila file itu tidak ada (misalnya dijalankan lokal tanpa build), otomatis memakai Tailwind CDN seperti sebelumnya. -->
@@ -62,6 +62,42 @@
   </script>
   <link rel="stylesheet" href="tailwind.css" onerror="window.__dlTailwindFallback && window.__dlTailwindFallback()">
   <style>
+    /* ===== Ramah HP ===== */
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    html, body { max-width: 100%; overflow-x: clip; }
+    body { padding-bottom: max(.625rem, env(safe-area-inset-bottom)); -webkit-tap-highlight-color: transparent; }
+    button, select, a, summary, label { touch-action: manipulation; }
+    /* Jendela (modal): tidak pernah lebih lebar atau lebih tinggi dari layar, isi bisa digulir */
+    .modal-backdrop { overflow-y: auto; overscroll-behavior: contain; align-items: flex-start !important; padding: max(.75rem, env(safe-area-inset-top)) .75rem max(.75rem, env(safe-area-inset-bottom)) !important; }
+    .modal-backdrop > div { margin: auto; width: 100%; min-width: 0; max-width: min(100%, 32rem); word-break: break-word; overflow-wrap: anywhere; }
+    .modal-backdrop > div .flex.justify-end { flex-wrap: wrap; }
+    .modal-backdrop > div button { max-width: 100%; }
+    @media (max-width: 640px) {
+      /* 16 px mencegah iPhone memperbesar layar saat kolom diketik */
+      input:not([type=checkbox]):not([type=radio]), textarea, select:not(#season-selector) { font-size: 16px !important; }
+      #account-chip > svg { display: none; }
+      #view-input-game button, #view-players button, #view-settings button, #view-archive button, .modal-backdrop button { min-height: 2.25rem; }
+    }
+    /* ===== Notifikasi (toast) ===== */
+    #toast-host { position: fixed; left: 0; right: 0; top: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; gap: .5rem; padding: max(.75rem, env(safe-area-inset-top)) .75rem 0; pointer-events: none; }
+    .dl-toast { --ac: #16a34a; --acbg: #dcfce7; pointer-events: auto; position: relative; display: flex; align-items: flex-start; gap: .75rem; width: 100%; max-width: 26rem; background: #fff; border: 1px solid #efe8cd; border-left: 5px solid var(--ac); border-radius: 1.25rem; padding: .85rem 2.4rem 1rem .85rem; box-shadow: 0 14px 34px -8px rgba(28,25,23,.30), 0 2px 8px rgba(28,25,23,.08); overflow: hidden; cursor: pointer; animation: dlToastIn .4s cubic-bezier(.2,.9,.3,1.15) both; }
+    .dl-toast.leaving { animation: dlToastOut .22s ease-in both; }
+    .dl-toast-error { --ac: #dc2626; --acbg: #fee2e2; }
+    .dl-toast-warn { --ac: #d97706; --acbg: #fef3c7; }
+    .dl-toast-info { --ac: #0284c7; --acbg: #e0f2fe; }
+    .dl-toast-icon { flex: none; width: 2.25rem; height: 2.25rem; border-radius: 9999px; background: var(--acbg); color: var(--ac); display: flex; align-items: center; justify-content: center; animation: dlPop .45s .1s cubic-bezier(.2,.9,.3,1.4) both; }
+    .dl-check { stroke-dasharray: 26; stroke-dashoffset: 26; animation: dlDraw .45s .25s ease-out forwards; }
+    .dl-toast-body { min-width: 0; flex: 1; padding-top: .1rem; }
+    .dl-toast-title { font-weight: 800; font-size: .9rem; line-height: 1.25; color: #1c1917; word-break: break-word; }
+    .dl-toast-desc { margin-top: .2rem; font-size: .75rem; line-height: 1.4; color: #78350f; word-break: break-word; white-space: pre-line; }
+    .dl-toast-x { position: absolute; top: .35rem; right: .45rem; width: 1.75rem; height: 1.75rem; border: 0; background: transparent; color: #a8a29e; font-size: 1.25rem; line-height: 1; border-radius: 9999px; cursor: pointer; }
+    .dl-toast-bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--ac); opacity: .55; transform-origin: left; animation: dlBar linear forwards; }
+    @keyframes dlToastIn { from { opacity: 0; transform: translateY(-1.25rem) scale(.96); } to { opacity: 1; transform: none; } }
+    @keyframes dlToastOut { to { opacity: 0; transform: translateY(-.75rem) scale(.97); } }
+    @keyframes dlPop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+    @keyframes dlDraw { to { stroke-dashoffset: 0; } }
+    @keyframes dlBar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+    @media (prefers-reduced-motion: reduce) { .dl-toast, .dl-toast-icon, .dl-check { animation: none; stroke-dashoffset: 0; } .dl-toast-bar { display: none; } }
     body {
       font-family: 'Plus Jakarta Sans', sans-serif;
       background-color: #F6F3E7;
@@ -84,28 +120,47 @@
       background: #D4CA9E;
     }
 
+    /* ===== Piagam penghargaan (ukuran mengikuti lebar kotaknya: 1 cqw = 1% lebar piagam) ===== */
+    .cert-scroll { overflow-x: auto; border-radius: .75rem; -webkit-overflow-scrolling: touch; }
+    .modal-backdrop > div.cert-modal { max-width: min(100%, 60rem); }
+    #printable-piagam { container-type: inline-size; position: relative; width: 100%; aspect-ratio: 297 / 210; overflow: hidden; background: #b71c1c; color: #1c1917; font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .pg-red { position: absolute; inset: 0; background: repeating-linear-gradient(118deg, rgba(255,255,255,.05) 0 .25cqw, transparent .25cqw 1.1cqw), radial-gradient(circle at 25% 15%, #d32f2f, #a91818 72%); }
+    .pg-panel { position: absolute; inset: 4cqw; background: radial-gradient(ellipse at 18% 92%, #ececec 0, transparent 52%), radial-gradient(ellipse at 88% 22%, #f2f2f2 0, transparent 48%), #fff; }
+    .pg-frame { position: absolute; inset: 5.8cqw; border: .3cqw solid #d4a83c; }
+    .pg-corner { position: absolute; width: 17.5cqw; height: 17.5cqw; pointer-events: none; }
+    .pg-corner.tl { top: -.3cqw; left: -.3cqw; }
+    .pg-corner.tr { top: -.3cqw; right: -.3cqw; transform: scaleX(-1); }
+    .pg-corner.bl { bottom: -.3cqw; left: -.3cqw; transform: scaleY(-1); }
+    .pg-corner.br { bottom: -.3cqw; right: -.3cqw; transform: scale(-1, -1); }
+    .pg-content { position: absolute; inset: 7.6cqw 9cqw 7.4cqw; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; }
+    .pg-head { display: flex; align-items: center; justify-content: center; gap: 2cqw; width: 50cqw; }
+    .pg-emblem { flex: none; height: 8cqw; width: auto; }
+    .pg-league { flex: 0 1 auto; font-size: 3.1cqw; line-height: 1.08; letter-spacing: .02em; font-weight: 600; color: #111; word-break: break-word; }
+    .pg-season { flex: none; display: flex; flex-direction: column; align-items: flex-start; color: #b91c1c; font-weight: 700; line-height: 1; }
+    .pg-season-year { font-size: 3.6cqw; }
+    .pg-season-label { font-size: 1.15cqw; letter-spacing: .08em; }
+    .pg-title { margin: 1.5cqw 0 0; font-size: 4.7cqw; line-height: 1; font-weight: 700; letter-spacing: .02em; color: #b00d0d; }
+    .pg-nomor { margin: 0; font-size: 1.85cqw; font-weight: 500; }
+    .pg-given { margin: 0; font-size: 1.6cqw; font-weight: 700; }
+    .pg-name { margin: 0; font-family: 'Great Vibes', 'Brush Script MT', cursive; font-size: 7.4cqw; line-height: 1.05; color: #b00d0d; max-width: 70cqw; word-break: break-word; }
+    .pg-name.pg-name-m { font-size: 6cqw; }
+    .pg-name.pg-name-s { font-size: 4.6cqw; }
+    .pg-rule { width: 38cqw; height: 0; border-top: .12cqw solid #bdbdbd; margin-top: -.6cqw; }
+    .pg-for { margin: 0; font-size: 1.65cqw; font-weight: 700; }
+    .pg-desc { margin: 0; max-width: 64cqw; font-size: 1.75cqw; line-height: 1.38; font-weight: 500; }
+    .pg-date { margin: 0; font-size: 1.75cqw; font-weight: 500; }
+    .pg-sign-label { margin: 0 0 -1.2cqw; font-size: 1.2cqw; letter-spacing: .06em; text-transform: uppercase; font-weight: 600; color: #555; }
+    .pg-sign { margin: 0; font-size: 1.75cqw; font-weight: 700; }
+
+    @page { size: A4 landscape; margin: 0; }
     @media print {
-      body * {
-        visibility: hidden;
-      }
-      #printable-certificate, #printable-certificate * {
-        visibility: visible;
-      }
-      #printable-certificate {
-        position: fixed;
-        left: 0;
-        top: 0;
-        width: 100%;
-        height: 100%;
-        margin: 0;
-        padding: 40px !important;
-        border: 12px double #DC2626 !important;
-        background: #FFFDF0 !important;
-        box-shadow: none !important;
-      }
-      .modal-backdrop {
-        background: transparent !important;
-      }
+      html, body { margin: 0 !important; padding: 0 !important; height: auto !important; background: #fff !important; overflow: visible !important; }
+      body > *:not(#modal-host) { display: none !important; }
+      #modal-host .modal-backdrop { position: static !important; display: block !important; padding: 0 !important; overflow: visible !important; background: none !important; backdrop-filter: none !important; }
+      #modal-host .modal-backdrop > div.cert-modal { max-width: none !important; width: auto !important; margin: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; background: none !important; border-radius: 0 !important; }
+      .cert-modal > *:not(.cert-scroll) { display: none !important; }
+      .cert-scroll { overflow: visible !important; border-radius: 0 !important; }
+      #printable-piagam { width: 297mm !important; height: 210mm !important; min-width: 0 !important; aspect-ratio: auto !important; break-inside: avoid; page-break-after: avoid; }
     }
   </style>
   <style id="sidebar-styles">
@@ -327,15 +382,15 @@
     <main class="flex-1 flex flex-col gap-5 min-w-0">
       
       <!-- TOPBAR HEADER -->
-      <header class="bg-white rounded-[26px] p-4 sm:p-5 shadow-card border border-domino-border flex flex-wrap items-center justify-between gap-4">
+      <header class="bg-white rounded-[26px] p-3.5 sm:p-5 shadow-card border border-domino-border flex flex-wrap items-center justify-between gap-3 sm:gap-4">
         <!-- Title & Subtitle -->
-        <div class="flex items-center gap-4">
+        <div class="flex items-center gap-3 sm:gap-4 min-w-0">
           <button id="btn-open-menu" type="button" class="menu-open-btn" onclick="app.toggleSidebar()" aria-label="Buka menu" title="Menu" aria-controls="app-sidebar" aria-expanded="false">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
           </button>
           <div>
             <div class="flex items-center gap-2.5">
-              <h2 id="top-view-title" class="text-2xl font-black text-domino-black tracking-tight">Dashboard</h2>
+              <h2 id="top-view-title" class="text-xl sm:text-2xl font-black text-domino-black tracking-tight">Dashboard</h2>
               <span id="demo-mode-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-domino-yellow text-amber-950 border border-amber-400">
                 [DEMO]
               </span>
@@ -347,21 +402,21 @@
         </div>
 
         <!-- Right Controls: Season Selector, Excel Export & Profile -->
-        <div class="flex items-center gap-2.5 sm:gap-3">
+        <div class="flex items-center gap-2 sm:gap-3 w-full sm:w-auto min-w-0">
           <!-- Season Dropdown Pill -->
-          <div class="relative">
-            <select id="season-selector" class="bg-amber-50 hover:bg-amber-100 border border-amber-200 text-domino-black text-xs font-bold rounded-2xl px-3.5 py-2.5 pr-8 focus:outline-none focus:ring-2 focus:ring-amber-500/30 cursor-pointer transition">
+          <div class="relative flex-1 sm:flex-none min-w-0">
+            <select id="season-selector" class="w-full sm:w-auto max-w-full truncate bg-amber-50 hover:bg-amber-100 border border-amber-200 text-domino-black text-xs font-bold rounded-2xl px-3.5 py-2.5 pr-8 focus:outline-none focus:ring-2 focus:ring-amber-500/30 cursor-pointer transition">
               <!-- Populated by app.js -->
             </select>
           </div>
 
           <!-- Notification / Export Button -->
-          <button onclick="app.exportToExcel()" title="Unduh Excel / CSV" class="w-10 h-10 rounded-2xl bg-amber-50 hover:bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-900 transition">
+          <button onclick="app.exportToExcel()" title="Unduh Excel / CSV" class="shrink-0 w-10 h-10 rounded-2xl bg-amber-50 hover:bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-900 transition">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
           </button>
 
           <!-- Akun pemain yang sedang login -->
-          <button id="account-chip" onclick="app.openAccountModal()" title="Akun" class="flex items-center gap-2.5 pl-2 py-1 pr-3 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-2xl transition text-left">
+          <button id="account-chip" onclick="app.openAccountModal()" title="Akun" class="shrink-0 flex items-center gap-2 sm:gap-2.5 pl-1.5 sm:pl-2 py-1 pr-2 sm:pr-3 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-2xl transition text-left">
             <div id="account-avatar" class="w-8 h-8 rounded-full bg-domino-red flex items-center justify-center text-white text-xs font-black shadow-sm">?</div>
             <div class="hidden sm:block text-left leading-tight">
               <span id="account-name" class="text-xs font-bold text-domino-black block">Belum masuk</span>
@@ -388,6 +443,7 @@
   <!-- MODAL HOST -->
   <div id="login-overlay" class="fixed inset-0 z-[60] bg-white flex justify-center overflow-y-auto"></div>
   <div id="modal-host"></div>
+  <div id="toast-host" aria-live="polite"></div>
 
   <!-- Application Controller -->
   <script src="config.js"></script>

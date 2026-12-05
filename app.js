@@ -196,7 +196,7 @@ class DominoLeagueApp {
       });
     } catch (e) {
       this.setConnected(false);
-      alert('Server tidak terjangkau, perubahan tidak tersimpan. Periksa koneksi lalu coba lagi.');
+      this.notify('Server tidak terjangkau\nPerubahan tidak tersimpan. Periksa koneksi lalu coba lagi.', 'error');
       return { ok: false, code: 'OFFLINE' };
     }
     if (res.status === 401) { this.handleAuthLost('Sesi berakhir. Silakan masuk lagi.'); return { ok: false, code: 'AUTH' }; }
@@ -204,7 +204,7 @@ class DominoLeagueApp {
       json = await res.json();
     } catch (e) {
       this.setConnected(false);
-      alert(this.describeBadReply(res));
+      this.notify(this.describeBadReply(res), 'error');
       return { ok: false, code: 'OFFLINE' };
     }
     this.setConnected(true);
@@ -215,9 +215,47 @@ class DominoLeagueApp {
     return json || { ok: false, error: 'Balasan server tidak valid.' };
   }
 
+  // Notifikasi bergaya kartu (pengganti alert bawaan browser). "Judul\nKeterangan"; kind: success | error | warn | info.
+  // Tanpa elemen #toast-host (mis. uji otomatis) otomatis memakai alert.
+  notify(msg, kind) {
+    const text = String(msg == null ? '' : msg).trim();
+    const host = typeof document !== 'undefined' ? document.getElementById('toast-host') : null;
+    if (!host || typeof host.appendChild !== 'function' || typeof document.createElement !== 'function') { alert(text); return; }
+    let k = kind;
+    if (!k) k = /^✅/.test(text) ? 'success' : /^(❌|Gagal)/.test(text) ? 'error' : /^(Peringatan|Masukkan|Nama sesi|URL harus|Belum ada|Masih ada|Season ini|Sesi ".*" berisi|Perubahan ini tidak|Game yang akan|File ini)/.test(text) ? 'warn' : 'info';
+    const clean = text.replace(/^(✅|❌|⚠️?)\s*/, '');
+    let [title, ...rest] = clean.split('\n');
+    let desc = rest.join('\n').trim();
+    if (!desc && title.length > 70) { const i = title.search(/[.!?]\s/); if (i > 10) { desc = title.slice(i + 2).trim(); title = title.slice(0, i + 1); } }
+    const icons = {
+      success: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path class="dl-check" d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+      error: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+      warn: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 7v6M12 17.2v.1"/></svg>',
+      info: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 11v6M12 7.2v.1"/></svg>'
+    };
+    const ms = Math.min(9000, (k === 'error' || k === 'warn' ? 6500 : 3800) + (title.length + desc.length) * 35);
+    const el = document.createElement('div');
+    el.className = 'dl-toast dl-toast-' + k;
+    el.setAttribute('role', k === 'error' ? 'alert' : 'status');
+    el.innerHTML = `<div class="dl-toast-icon">${icons[k] || icons.info}</div>
+      <div class="dl-toast-body"><div class="dl-toast-title">${this.esc(title)}</div>${desc ? `<div class="dl-toast-desc">${this.esc(desc)}</div>` : ''}</div>
+      <button type="button" class="dl-toast-x" aria-label="Tutup">&times;</button>
+      <span class="dl-toast-bar" style="animation-duration:${ms}ms"></span>`;
+    let gone = false;
+    const close = () => {
+      if (gone) return; gone = true;
+      el.classList.add('leaving');
+      setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 230);
+    };
+    el.addEventListener('click', close);
+    host.appendChild(el);
+    while (host.children && host.children.length > 3) { const first = host.children[0]; if (first && first.parentNode) first.parentNode.removeChild(first); else break; }
+    setTimeout(close, ms);
+  }
+
   showError(res) {
     if (!res || ['OFFLINE', 'AUTH'].includes(res.code)) return;
-    alert(res.error || 'Terjadi kesalahan.');
+    this.notify(res.error || 'Terjadi kesalahan.', 'error');
   }
 
   setupBackgroundSync() {
@@ -318,7 +356,7 @@ class DominoLeagueApp {
   }
 
   pinForgot() {
-    alert('PIN bawaan adalah 4 angka dari nomor Player ID Anda.\nContoh: PL01 = 0001, PL02 = 0002, PL10 = 0010.\n\nJika sudah mengganti PIN dan lupa, minta ketua liga mereset PIN Anda.');
+    this.notify('PIN bawaan adalah 4 angka dari nomor Player ID Anda.\nContoh: PL01 = 0001, PL02 = 0002, PL10 = 0010.\n\nJika sudah mengganti PIN dan lupa, minta ketua liga mereset PIN Anda.');
   }
 
   async submitLogin() {
@@ -405,7 +443,7 @@ class DominoLeagueApp {
 
   guardLocked() {
     if (this.isSeasonLocked()) {
-      alert('Season ini sudah difinalisasi dan terkunci. Mulai season baru di menu "Arsip & Finalisasi" untuk lanjut mencatat game.');
+      this.notify('Season ini sudah difinalisasi dan terkunci. Mulai season baru di menu "Arsip & Finalisasi" untuk lanjut mencatat game.');
       return true;
     }
     return false;
@@ -433,7 +471,7 @@ class DominoLeagueApp {
     if (!me) return;
     this.showModal(`
       <div class="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-[26px] max-w-sm w-full p-6 shadow-2xl border border-domino-border">
+        <div class="bg-white rounded-[26px] max-w-sm w-full p-4 sm:p-6 shadow-2xl border border-domino-border">
           <h3 class="text-lg font-black text-domino-black mb-1">Akun: ${this.esc(me.name)}</h3>
           <p class="text-xs text-amber-800 mb-4">Semua perubahan yang Anda buat tercatat atas nama ini. ${me.pin_custom ? 'Anda memakai PIN sendiri.' : 'Anda masih memakai PIN bawaan (mudah ditebak), sebaiknya ganti.'}</p>
           <div class="space-y-2">
@@ -448,7 +486,7 @@ class DominoLeagueApp {
   openChangePinModal() {
     this.showModal(`
       <div class="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-[26px] max-w-sm w-full p-6 shadow-2xl border border-domino-border">
+        <div class="bg-white rounded-[26px] max-w-sm w-full p-4 sm:p-6 shadow-2xl border border-domino-border">
           <h3 class="text-lg font-black text-domino-black mb-1">Ubah PIN</h3>
           <p class="text-xs text-amber-800 mb-4">PIN baru terdiri dari 5 atau 6 angka dan tidak boleh sama dengan PIN pemain lain.</p>
           <form onsubmit="app.submitChangePin(event)">
@@ -480,7 +518,7 @@ class DominoLeagueApp {
     const res = await this.cmd('change_pin', { current_pin: cur, new_pin: nw });
     if (!res.ok) { if (!['OFFLINE', 'AUTH'].includes(res.code)) say(res.error || 'Gagal.'); return; }
     this.closeModal();
-    alert('✅ PIN berhasil diubah. Gunakan PIN baru saat masuk berikutnya.');
+    this.notify('✅ PIN berhasil diubah\nGunakan PIN baru saat masuk berikutnya.');
     this.render();
   }
 
@@ -499,7 +537,7 @@ class DominoLeagueApp {
       if (res.ok) {
         localStorage.setItem('domino_legacy_done', '1');
         this.render();
-        alert('✅ Data lama berhasil diimpor ke server.');
+        this.notify('✅ Data lama berhasil diimpor ke server.');
       } else {
         this.showError(res);
       }
@@ -512,7 +550,7 @@ class DominoLeagueApp {
       this._finalResolve = resolve;
       this.showModal(`
         <div class="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div class="bg-white rounded-[26px] max-w-md w-full p-6 shadow-2xl border border-domino-border">
+          <div class="bg-white rounded-[26px] max-w-md w-full p-4 sm:p-6 shadow-2xl border border-domino-border">
             <h3 class="text-lg font-black text-domino-black mb-2">${this.esc(title)}</h3>
             <p class="text-xs text-amber-900 mb-4">${this.esc(desc)}</p>
             <form onsubmit="app.submitFinal(event)">
@@ -550,7 +588,7 @@ class DominoLeagueApp {
     const force = this.state.config && this.state.config.force_enabled;
     this.showModal(`
       <div class="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-[26px] max-w-md w-full p-6 shadow-2xl border border-domino-border">
+        <div class="bg-white rounded-[26px] max-w-md w-full p-4 sm:p-6 shadow-2xl border border-domino-border">
           <h3 class="text-lg font-black text-domino-black mb-2">${this.esc(title)}</h3>
           <p class="text-xs text-amber-900 mb-4">${this.esc(desc)}</p>
           <div class="space-y-2">
@@ -572,7 +610,7 @@ class DominoLeagueApp {
     const res = await this.cmd(c.command, c.payload, { mode: 'propose' });
     if (!res.ok) { this.showError(res); return; }
     this.closeModal();
-    alert('✅ Usulan dikirim. Perubahan berlaku setelah pemain lain di game ini mengesahkannya (ia harus masuk dengan PIN-nya sendiri).');
+    this.notify('✅ Usulan dikirim\nPerubahan berlaku setelah pemain lain di game ini mengesahkannya (ia harus masuk dengan PIN-nya sendiri).');
     this.switchTab('input-game');
     this.render();
   }
@@ -582,7 +620,7 @@ class DominoLeagueApp {
     if (!c) return;
     this.showModal(`
       <div class="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-[26px] max-w-md w-full p-6 shadow-2xl border border-domino-border">
+        <div class="bg-white rounded-[26px] max-w-md w-full p-4 sm:p-6 shadow-2xl border border-domino-border">
           <h3 class="text-lg font-black text-domino-black mb-1">${this.esc(c.heading || 'Paksa: ' + c.title)}</h3>
           <p class="text-xs text-amber-900 mb-4">${this.esc(c.intro || 'Perubahan langsung berlaku tanpa pengesahan pemain.')} ${c.noReason ? 'Nama Anda dan waktu akan tercatat di Riwayat.' : 'Nama Anda, waktu, dan alasan akan tercatat dan terlihat oleh semua orang.'}</p>
           <form onsubmit="app.submitForce(event)">
@@ -616,9 +654,9 @@ class DominoLeagueApp {
     }
     this.closeModal();
     if (c.onDone) { await c.onDone(res); return; }
-    if (c.command === 'reset_pin') alert(`✅ PIN dikembalikan ke bawaan: ${res.data.default_pin}. Tercatat di Riwayat.`);
+    if (c.command === 'reset_pin') this.notify(`✅ PIN dikembalikan ke bawaan\nPIN sekarang: ${res.data.default_pin}. Tercatat di Riwayat.`);
     else if (c.command === 'export_all') this.saveJsonFile(res.data.backup);
-    else alert('✅ Perubahan dipaksakan dan tercatat di Riwayat.');
+    else this.notify('✅ Perubahan dipaksakan\nTercatat di Riwayat Perubahan dan terlihat oleh semua pemain.');
     this.render();
   }
 
@@ -636,7 +674,7 @@ class DominoLeagueApp {
 
   downloadBackup() {
     if (!(this.state.config && this.state.config.force_enabled)) {
-      alert('Unduh cadangan memakai kata sandi paksa. Atur FORCE_PASSWORD di server terlebih dahulu.');
+      this.notify('Unduh cadangan memakai kata sandi paksa. Atur FORCE_PASSWORD di server terlebih dahulu.');
       return;
     }
     this._change = { command: 'export_all', payload: {}, title: 'Unduh cadangan data', desc: '', forceOnly: true, intro: 'Seluruh data liga akan diunduh sebagai file JSON (tanpa PIN pemain).' };
@@ -645,7 +683,7 @@ class DominoLeagueApp {
 
   openServerBackups() {
     if (!(this.state.config && this.state.config.force_enabled)) {
-      alert('Cadangan otomatis memakai kata sandi paksa. Atur FORCE_PASSWORD di server terlebih dahulu.');
+      this.notify('Cadangan otomatis memakai kata sandi paksa. Atur FORCE_PASSWORD di server terlebih dahulu.');
       return;
     }
     this._change = {
@@ -671,7 +709,7 @@ class DominoLeagueApp {
       </div>`).join('') : '<p class="text-xs text-amber-800 py-4">Belum ada salinan cadangan.</p>';
     this.showModal(`
       <div class="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-[26px] max-w-md w-full p-6 shadow-2xl border border-domino-border">
+        <div class="bg-white rounded-[26px] max-w-md w-full p-4 sm:p-6 shadow-2xl border border-domino-border">
           <h3 class="text-lg font-black text-domino-black mb-1">Cadangan Otomatis Server</h3>
           <p class="text-xs text-amber-900 mb-3">Pilih salinan yang ingin dipulihkan. Data sekarang diganti isi salinan itu (riwayat perubahan tetap ada) dan PIN semua pemain kembali ke bawaan.</p>
           <div class="max-h-72 overflow-y-auto">${rows}</div>
@@ -689,7 +727,7 @@ class DominoLeagueApp {
       onDone: async (res) => {
         if (!res.ok) { this.showError(res); return; }
         try { localStorage.removeItem('domino_season'); } catch (e) { /* abaikan */ }
-        alert('✅ Cadangan dipulihkan. PIN semua pemain kembali ke PIN bawaan.');
+        this.notify('✅ Cadangan dipulihkan\nPIN semua pemain kembali ke PIN bawaan.');
         await this.loadState(true);
         this.render();
       }
@@ -704,14 +742,14 @@ class DominoLeagueApp {
     try { data = JSON.parse(await file.text()); } catch (e) { /* bukan JSON */ }
     input.value = '';
     if (!data || !Array.isArray(data.players) || !Array.isArray(data.matches) || !Array.isArray(data.seasons)) {
-      alert('File ini bukan cadangan Domino League yang valid.');
+      this.notify('File ini bukan cadangan Domino League yang valid.');
       return;
     }
     const ok = await this.askFinal('Pulihkan dari cadangan', `Seluruh data sekarang akan DIGANTI dengan isi file (${data.players.length} pemain, ${data.matches.length} game). PIN semua pemain kembali ke PIN bawaan.`);
     if (!ok) return;
     const res = await this.cmd('import_legacy', { state: data }, { confirm: 'FINAL' });
     if (!res.ok) { this.showError(res); return; }
-    alert('✅ Data berhasil dipulihkan dari file cadangan.');
+    this.notify('✅ Data berhasil dipulihkan dari file cadangan.');
     this.render();
   }
 
@@ -731,7 +769,7 @@ class DominoLeagueApp {
     const canVote = p => !!me && p.eligible.some(e => e.player_id === me.player_id) && !p.approvals.includes(me.player_id) && !p.rejections.includes(me.player_id);
     const names = ids => ids.map(id => (this.state.players.find(p => p.player_id === id) || {}).display_name || id).join(', ');
     return `
-      <div class="bg-white rounded-[26px] p-5 shadow-card border-2 border-amber-400 mb-5">
+      <div class="bg-white rounded-[26px] p-4 sm:p-5 shadow-card border-2 border-amber-400 mb-5">
         <h4 class="font-black text-domino-black text-sm mb-1">⏳ Menunggu Persetujuan (${list.length})</h4>
         <p class="text-[11px] text-amber-800 mb-3">Perubahan baru berlaku setelah ${(this.state.config && this.state.config.approvals_required) || 1} pemain lain di game itu mengesahkan. Satu penolakan membatalkan usulan.</p>
         ${list.map(p => {
@@ -765,7 +803,7 @@ class DominoLeagueApp {
     this._vote = { id: proposalId, vote };
     this.showModal(`
       <div class="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-[26px] max-w-md w-full p-6 shadow-2xl border border-domino-border">
+        <div class="bg-white rounded-[26px] max-w-md w-full p-4 sm:p-6 shadow-2xl border border-domino-border">
           <h3 class="text-lg font-black text-domino-black mb-1">${vote === 'approve' ? '✅ Sahkan' : '❌ Tolak'} perubahan</h3>
           <p class="text-xs text-amber-900 mb-1">${this.esc(p.summary)} (diajukan ${this.esc(p.proposer)})</p>
           <p class="text-[11px] text-slate-500 mb-0.5"><b>Sebelum:</b> ${this.esc(p.before_text)}</p>
@@ -791,10 +829,10 @@ class DominoLeagueApp {
     }
     this.closeModal();
     const st = res.data.status;
-    if (st === 'applied') alert('✅ Disahkan. Perubahan sudah diterapkan.');
-    else if (st === 'pending') alert(`✅ Suara tercatat (${res.data.approvals}/${res.data.required}). Menunggu pemain lain.`);
-    else if (st === 'rejected') alert('Usulan ditolak dan dibatalkan.');
-    else if (st === 'stale') alert('Usulan batal: game sudah berubah sejak diajukan. Silakan ajukan ulang.');
+    if (st === 'applied') this.notify('✅ Disahkan\nPerubahan sudah diterapkan dan tercatat di Riwayat.');
+    else if (st === 'pending') this.notify(`✅ Suara tercatat (${res.data.approvals}/${res.data.required})\nMenunggu pemain lain.`);
+    else if (st === 'rejected') this.notify('Usulan ditolak dan dibatalkan.');
+    else if (st === 'stale') this.notify('Usulan batal: game sudah berubah sejak diajukan. Silakan ajukan ulang.');
     this.render();
   }
 
@@ -824,7 +862,7 @@ class DominoLeagueApp {
   undoEntry(entryId) {
     const a = (this.state.audit_log || []).find(x => x.id === entryId);
     const d = a && this.undoDescriptor(a);
-    if (!d) { alert('Perubahan ini tidak bisa dikembalikan lagi.'); return; }
+    if (!d) { this.notify('Perubahan ini tidak bisa dikembalikan lagi.'); return; }
     if (this.guardLocked()) return;
     this.openGameChangeChoice(d.command, d.payload, d.title, 'Mengembalikan perubahan juga harus disahkan pemain lain di game itu (atau dipaksa dengan kata sandi).');
   }
@@ -833,25 +871,52 @@ class DominoLeagueApp {
     const c = document.getElementById('view-history');
     if (!c) return;
     const badge = {
-      force: ['PAKSA', 'bg-rose-100 text-rose-800'], approved: ['DISETUJUI', 'bg-emerald-100 text-emerald-800'],
-      grace: ['KOREKSI CEPAT', 'bg-sky-100 text-sky-800'], proposal: ['USULAN', 'bg-amber-100 text-amber-900'],
-      vote: ['SUARA', 'bg-slate-100 text-slate-700'], admin: ['ADMIN', 'bg-violet-100 text-violet-800']
+      force: ['PAKSA', 'bg-rose-100 text-rose-800', 'bg-rose-100 text-rose-600'], approved: ['DISETUJUI', 'bg-emerald-100 text-emerald-800', 'bg-emerald-100 text-emerald-600'],
+      grace: ['KOREKSI CEPAT', 'bg-sky-100 text-sky-800', 'bg-sky-100 text-sky-600'], proposal: ['USULAN', 'bg-amber-100 text-amber-900', 'bg-amber-100 text-amber-600'],
+      vote: ['SUARA', 'bg-slate-100 text-slate-700', 'bg-slate-100 text-slate-500'], admin: ['ADMIN', 'bg-violet-100 text-violet-800', 'bg-violet-100 text-violet-600']
     };
+    const iconFor = a => {
+      const t = String(a.action || '');
+      if (a.mode === 'force') return '⚡';
+      if (/delete|remove|hapus/.test(t)) return '🗑️';
+      if (/pin/.test(t)) return '🔑';
+      if (/restore|import|load|backup/.test(t)) return '🗂️';
+      if (/finalize|season|reopen/.test(t)) return '🏁';
+      if (/setting|sync/.test(t)) return '⚙️';
+      if (/vote|approve|reject|proposal|propose/.test(t)) return '🗳️';
+      if (/add|create|open|start|new/.test(t)) return '➕';
+      if (/toggle|rename|update|edit|change/.test(t)) return '✏️';
+      return '📝';
+    };
+    const dayKey = d => d.toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' });
+    const todayKey = dayKey(new Date()), yestKey = dayKey(new Date(Date.now() - 86400000));
+    const dayLabel = d => { const k = dayKey(d); return k === todayKey ? 'Hari ini' : k === yestKey ? 'Kemarin' : d.toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); };
+    let lastDay = '';
     const rows = (this.state.audit_log || []).map(a => {
       const b = badge[a.mode];
       const undo = this.undoDescriptor(a);
-      const when = new Date(a.at).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
-      return `
-        <div class="flex flex-wrap items-start justify-between gap-3 py-3 border-b border-amber-100 last:border-0">
+      const d = new Date(a.at);
+      const day = dayLabel(d);
+      const head = day !== lastDay ? `<div class="${lastDay ? 'pt-4' : 'pt-1'} pb-2 text-[11px] font-black uppercase tracking-wider text-amber-800/80">${this.esc(day)}</div>` : '';
+      lastDay = day;
+      const time = d.toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' });
+      const initial = String(a.actor || '?').trim().substring(0, 1).toUpperCase();
+      return `${head}
+        <div class="flex gap-3 rounded-2xl border border-amber-100 bg-amber-50/40 p-3 mb-2">
+          <div class="shrink-0 w-10 h-10 rounded-full flex items-center justify-center text-lg ${b ? b[2] : 'bg-amber-100 text-amber-700'}" aria-hidden="true">${iconFor(a)}</div>
           <div class="min-w-0 flex-1">
-            <p class="text-xs text-domino-black">
-              ${b ? `<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-black mr-1 ${b[1]}">${b[0]}</span>` : ''}
-              ${this.esc(a.summary)}
-            </p>
-            ${a.reason ? `<p class="text-[11px] text-domino-red font-bold mt-0.5">Alasan: ${this.esc(a.reason)}</p>` : ''}
-            <p class="text-[10px] text-slate-400 mt-0.5">${when} · ${this.esc(a.actor)}</p>
+            <div class="flex flex-wrap items-center gap-1.5 mb-1">
+              ${b ? `<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-black ${b[1]}">${b[0]}</span>` : ''}
+              <span class="text-[11px] text-slate-400 font-semibold">${this.esc(time)}</span>
+            </div>
+            <p class="text-[13px] font-bold text-domino-black leading-snug break-words">${this.esc(a.summary)}</p>
+            ${a.reason ? `<p class="mt-1.5 rounded-xl bg-rose-50 border border-rose-100 px-2.5 py-1.5 text-[11px] text-domino-red font-bold break-words">Alasan: ${this.esc(a.reason)}</p>` : ''}
+            <div class="mt-2 flex items-center gap-1.5 text-[11px] text-amber-800">
+              <span class="w-5 h-5 rounded-full bg-domino-yellow border border-amber-400 text-domino-red text-[9px] font-black flex items-center justify-center">${this.esc(initial)}</span>
+              <span class="font-bold">${this.esc(a.actor)}</span>
+            </div>
+            ${undo ? `<button onclick="app.undoEntry('${a.id}')" class="mt-2.5 w-full sm:w-auto px-3.5 py-2 bg-white hover:bg-amber-100 text-amber-950 border border-amber-200 rounded-xl text-[11px] font-black">↩️ Kembalikan</button>` : ''}
           </div>
-          ${undo ? `<button onclick="app.undoEntry('${a.id}')" class="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-200 rounded-xl text-[11px] font-black">↩️ Kembalikan</button>` : ''}
         </div>`;
     }).join('');
     c.innerHTML = `
@@ -859,7 +924,7 @@ class DominoLeagueApp {
         <h3 class="text-xl font-black text-domino-black tracking-tight">Riwayat Perubahan</h3>
         <p class="text-xs text-amber-800 mt-1">Semua penambahan, usulan, persetujuan, dan perubahan paksa tercatat di sini dan terlihat oleh semua orang (100 terbaru).</p>
       </div>
-      <div class="bg-white rounded-[26px] p-5 shadow-card border border-domino-border">
+      <div class="bg-white rounded-[26px] p-3.5 sm:p-5 shadow-card border border-domino-border">
         ${rows || '<p class="text-xs text-amber-800 py-6 text-center">Belum ada riwayat.</p>'}
       </div>`;
   }
@@ -1021,7 +1086,7 @@ class DominoLeagueApp {
       'players': { title: 'Master Data Pemain', subtitle: 'Kelola 10 Anggota & Tambah Pemain Baru' },
       'stats': { title: 'Statistik & Rasio', subtitle: 'Komparasi Akumulatif vs Rasio per 100 Game' },
       'h2h': { title: 'Head to Head', subtitle: 'Duel Dua Pemain Khusus Game Bersama' },
-      'awards': { title: '8 Penghargaan Season', subtitle: 'Kalkulasi Otomatis & Cetak Sertifikat Resmi' },
+      'awards': { title: '8 Penghargaan Season', subtitle: 'Kalkulasi Otomatis & Cetak Piagam Resmi' },
       'archive': { title: 'Arsip & Finalisasi', subtitle: 'Riwayat Juara Season & Snapshot Terkunci' },
       'history': { title: 'Riwayat Perubahan', subtitle: 'Siapa mengubah apa, kapan, dan atas persetujuan siapa' },
       'settings': { title: 'Pengaturan & Sync', subtitle: 'Sinkronisasi Google Sheets & Ambang Batas' }
@@ -1205,7 +1270,7 @@ class DominoLeagueApp {
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         
         <!-- CARD 1: AKTIVITAS (batang per tempat nongkrong; jumlahnya mengikuti data) -->
-        <div class="lg:col-span-7 bg-white rounded-[26px] p-6 shadow-card border border-domino-border flex flex-col justify-between">
+        <div class="lg:col-span-7 bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border flex flex-col justify-between">
           <div class="flex items-center justify-between mb-6">
             <div>
               <h3 class="font-black text-lg text-domino-black tracking-tight">${act.mode === 'location' ? 'Aktivitas Tempat Nongkrong' : 'Aktivitas Sesi Nongkrong'}</h3>
@@ -1241,7 +1306,7 @@ class DominoLeagueApp {
         </div>
 
         <!-- CARD 2: DOMINASI KLASEMEN (murni dari data) -->
-        <div class="lg:col-span-5 bg-white rounded-[26px] p-6 shadow-card border border-domino-border flex flex-col justify-between">
+        <div class="lg:col-span-5 bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border flex flex-col justify-between">
           <div>
             <div class="flex items-start justify-between">
               <div>
@@ -1296,15 +1361,36 @@ ${domAxis}
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         
         <!-- CARD 3: PERTANDINGAN TERAKHIR (Table) -->
-        <div class="lg:col-span-7 bg-white rounded-[26px] p-6 shadow-card border border-domino-border flex flex-col justify-between">
+        <div class="lg:col-span-7 bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border flex flex-col justify-between">
           <div>
             <div class="mb-5">
               <h3 class="font-black text-lg text-domino-black tracking-tight">Pertandingan Terakhir Meja</h3>
               <p class="text-xs text-amber-800/80 mt-0.5">${totalGames} pertandingan resmi tersimpan</p>
             </div>
 
-            <!-- Table -->
-            <div class="overflow-x-auto">
+            <!-- Daftar kartu (HP) -->
+            <div class="md:hidden divide-y divide-amber-100">
+              ${recentMatches.length > 0 ? recentMatches.map(m => {
+                const ml = this.state.loss_events.filter(le => le.match_id === m.match_id);
+                const ms = this.state.special_events.filter(se => se.match_id === m.match_id);
+                const names = m.players.map(pId => { const pl = this.state.players.find(x => x.player_id === pId); return pl ? pl.display_name : pId; });
+                return `
+                <div class="py-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-black text-domino-black font-mono text-xs">${m.match_id}</span>
+                    <span class="text-[11px] text-slate-400 font-semibold">${m.played_at ? this.esc(m.played_at.split(' ')[0]) : 'Selesai'}</span>
+                  </div>
+                  <p class="mt-1 text-[13px] font-bold text-domino-black leading-snug break-words">${this.esc(names.join(', '))}</p>
+                  <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-50 text-domino-red border border-rose-200">${ml.reduce((a, b) => a + Number(b.loss_count), 0)} kalah</span>
+                    ${ms.length > 0 ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-sky-100 text-domino-blue border border-sky-200">${ms.reduce((a, b) => a + Number(b.quantity), 0)} Ratus / Ribu</span>` : ''}
+                  </div>
+                </div>`;
+              }).join('') : '<p class="py-6 text-center text-slate-400 text-xs font-medium">Belum ada pertandingan dicatat.</p>'}
+            </div>
+
+            <!-- Table (layar lebar) -->
+            <div class="hidden md:block overflow-x-auto">
               <table class="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr class="text-amber-900/70 font-black text-[11px] border-b border-amber-100 uppercase tracking-wider">
@@ -1386,7 +1472,7 @@ ${domAxis}
         <div class="lg:col-span-5 space-y-5">
           
           <!-- CARD 4: PROGRESS CIRCULAR DONUTS (Domino Red, ACBC Blue, Domino Gold) -->
-          <div class="bg-white rounded-[26px] p-6 shadow-card border border-domino-border">
+          <div class="bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border">
             <div class="flex items-center justify-between mb-5">
               <h3 class="font-black text-base text-domino-black tracking-tight">Rasio & Efisiensi Musim</h3>
               <span class="text-amber-800 font-black text-sm tracking-widest cursor-pointer">•••</span>
@@ -1433,10 +1519,10 @@ ${domAxis}
           </div>
 
           <!-- SPLIT BOTTOM CARDS: Dark Card + MVP Card -->
-          <div class="grid grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 min-[460px]:grid-cols-2 gap-4">
             
             <!-- CARD 5: DARK CARD (Charcoal Black ala Kartu Domino) -->
-            <div class="bg-domino-black text-white rounded-[24px] p-5 shadow-lg flex flex-col justify-between relative overflow-hidden border border-stone-800">
+            <div class="bg-domino-black text-white rounded-[24px] p-4 sm:p-5 shadow-lg flex flex-col justify-between relative overflow-hidden border border-stone-800">
               <div class="flex items-center justify-between mb-3">
                 <span class="text-xs font-bold text-amber-400">Musim Aktif</span>
                 <!-- Mini Bar Sparkline in Yellow & Red -->
@@ -1492,7 +1578,7 @@ ${domAxis}
       if (seasonSessions.length === 0) {
         this.openNewSessionModal();
       } else {
-        alert('Belum ada sesi nongkrong yang sedang aktif. Silakan buat sesi baru atau buka kembali sesi sebelumnya untuk memasukkan skor!');
+        this.notify('Belum ada sesi nongkrong yang sedang aktif. Silakan buat sesi baru atau buka kembali sesi sebelumnya untuk memasukkan skor!');
       }
     }
   }
@@ -1554,7 +1640,7 @@ ${domAxis}
             const isActive = session.status === 'active';
 
             return `
-              <div class="bg-white rounded-[26px] p-6 shadow-card border ${isActive ? 'border-amber-400 ring-2 ring-amber-400/20' : 'border-domino-border'} transition">
+              <div class="bg-white rounded-[26px] p-4 sm:p-6 shadow-card border ${isActive ? 'border-amber-400 ring-2 ring-amber-400/20' : 'border-domino-border'} transition">
                 
                 <!-- Sesi Header Bar -->
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-amber-100 pb-4 mb-4">
@@ -1642,8 +1728,8 @@ ${domAxis}
                               </p>
                             </div>
                             ${locked ? '' : `<div class="flex items-center">
-                              <button onclick="app.openInputMatchModal('${session.session_id}', '${m.match_id}')" title="Edit Game" class="w-7 h-7 rounded-xl hover:bg-amber-50 text-slate-300 hover:text-amber-900 flex items-center justify-center transition text-xs">✏️</button>
-                              <button onclick="app.deleteMatch('${m.match_id}')" title="Hapus Game" class="w-7 h-7 rounded-xl hover:bg-rose-50 text-slate-300 hover:text-domino-red flex items-center justify-center transition">&times;</button>
+                              <button onclick="app.openInputMatchModal('${session.session_id}', '${m.match_id}')" title="Edit Game" class="w-9 h-9 sm:w-7 sm:h-7 rounded-xl hover:bg-amber-50 text-slate-400 hover:text-amber-900 flex items-center justify-center transition text-sm sm:text-xs">✏️</button>
+                              <button onclick="app.deleteMatch('${m.match_id}')" title="Hapus Game" class="w-9 h-9 sm:w-7 sm:h-7 text-lg sm:text-base rounded-xl hover:bg-rose-50 text-slate-400 hover:text-domino-red flex items-center justify-center transition">&times;</button>
                             </div>`}
                           </div>
                         `;
@@ -1683,7 +1769,7 @@ ${domAxis}
 
     const modalHtml = `
       <div class="modal-backdrop fixed inset-0 bg-black/60 backdrop-blur-md z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-        <div class="bg-white rounded-[28px] max-w-2xl w-full p-6 sm:p-7 shadow-2xl border border-domino-border my-8">
+        <div class="bg-white rounded-[28px] max-w-2xl w-full p-4 sm:p-6 sm:p-7 shadow-2xl border border-domino-border my-8">
           
           <!-- Header Modal -->
           <div class="border-b border-amber-100 pb-4 mb-5 flex items-center justify-between">
@@ -1817,9 +1903,9 @@ ${domAxis}
           <div class="flex items-center gap-2">
             <label class="text-[11px] text-domino-red font-black">Kalah:</label>
             <div class="flex items-center bg-rose-50 rounded-xl border border-rose-200 overflow-hidden">
-              <button type="button" onclick="app.adjustCounter('loss-${pId}', -1)" class="w-7 h-7 hover:bg-rose-200 text-domino-red font-black text-xs">-</button>
+              <button type="button" onclick="app.adjustCounter('loss-${pId}', -1)" class="w-9 h-9 sm:w-7 sm:h-7 active:bg-rose-200 hover:bg-rose-200 text-domino-red font-black text-base sm:text-xs">-</button>
               <input type="number" id="loss-${pId}" value="${this._eventDraft['loss-' + pId] || 0}" min="0" class="w-8 h-7 bg-transparent text-center text-xs font-black text-domino-red focus:outline-none">
-              <button type="button" onclick="app.adjustCounter('loss-${pId}', 1)" class="w-7 h-7 hover:bg-rose-200 text-domino-red font-black text-xs">+</button>
+              <button type="button" onclick="app.adjustCounter('loss-${pId}', 1)" class="w-9 h-9 sm:w-7 sm:h-7 active:bg-rose-200 hover:bg-rose-200 text-domino-red font-black text-base sm:text-xs">+</button>
             </div>
           </div>
 
@@ -1827,9 +1913,9 @@ ${domAxis}
           <div class="flex items-center gap-2">
             <label class="text-[11px] text-amber-700 font-black" title="Ratus (2 kartu: 1 balak + 1 bukan)">Ratus:</label>
             <div class="flex items-center bg-amber-50 rounded-xl border border-amber-300 overflow-hidden">
-              <button type="button" onclick="app.adjustCounter('s100-${pId}', -1)" class="w-7 h-7 hover:bg-amber-200 text-amber-900 font-black text-xs">-</button>
+              <button type="button" onclick="app.adjustCounter('s100-${pId}', -1)" class="w-9 h-9 sm:w-7 sm:h-7 active:bg-amber-200 hover:bg-amber-200 text-amber-900 font-black text-base sm:text-xs">-</button>
               <input type="number" id="s100-${pId}" value="${this._eventDraft['s100-' + pId] || 0}" min="0" class="w-8 h-7 bg-transparent text-center text-xs font-black text-amber-900 focus:outline-none">
-              <button type="button" onclick="app.adjustCounter('s100-${pId}', 1)" class="w-7 h-7 hover:bg-amber-200 text-amber-900 font-black text-xs">+</button>
+              <button type="button" onclick="app.adjustCounter('s100-${pId}', 1)" class="w-9 h-9 sm:w-7 sm:h-7 active:bg-amber-200 hover:bg-amber-200 text-amber-900 font-black text-base sm:text-xs">+</button>
             </div>
           </div>
 
@@ -1837,9 +1923,9 @@ ${domAxis}
           <div class="flex items-center gap-2">
             <label class="text-[11px] text-domino-blue font-black" title="Ribu (3 kartu serentak)">Ribu:</label>
             <div class="flex items-center bg-sky-50 rounded-xl border border-sky-300 overflow-hidden">
-              <button type="button" onclick="app.adjustCounter('s1000-${pId}', -1)" class="w-7 h-7 hover:bg-sky-200 text-domino-blue font-black text-xs">-</button>
+              <button type="button" onclick="app.adjustCounter('s1000-${pId}', -1)" class="w-9 h-9 sm:w-7 sm:h-7 active:bg-sky-200 hover:bg-sky-200 text-domino-blue font-black text-base sm:text-xs">-</button>
               <input type="number" id="s1000-${pId}" value="${this._eventDraft['s1000-' + pId] || 0}" min="0" class="w-8 h-7 bg-transparent text-center text-xs font-black text-domino-blue focus:outline-none">
-              <button type="button" onclick="app.adjustCounter('s1000-${pId}', 1)" class="w-7 h-7 hover:bg-sky-200 text-domino-blue font-black text-xs">+</button>
+              <button type="button" onclick="app.adjustCounter('s1000-${pId}', 1)" class="w-9 h-9 sm:w-7 sm:h-7 active:bg-sky-200 hover:bg-sky-200 text-domino-blue font-black text-base sm:text-xs">+</button>
             </div>
           </div>
         </div>
@@ -1877,7 +1963,7 @@ ${domAxis}
   collectMatchForm(sessionId) {
     const players = [1, 2, 3, 4].map(i => document.getElementById(`match-player-${i}`)?.value || '');
     if (new Set(players).size !== 4 || players.includes('')) {
-      alert('Peringatan: Satu game wajib tepat 4 pemain berbeda!');
+      this.notify('Peringatan: Satu game wajib tepat 4 pemain berbeda!');
       return null;
     }
     const n = id => Math.max(0, parseInt(document.getElementById(id)?.value || '0', 10) || 0);
@@ -1904,19 +1990,19 @@ ${domAxis}
       const res = await this.cmd('add_match', form);
       if (!res.ok) { busy(false); this.showError(res); return; }
       this.closeModal();
-      alert(`✅ Pertandingan ${res.data.match_id} berhasil disimpan pada sesi ${form.session_id}!`);
+      this.notify(`✅ Game ${res.data.match_id} tersimpan\nDicatat pada sesi ${form.session_id}.`);
       this.render();
       return;
     }
 
     const m = this.state.matches.find(x => x.match_id === editMatchId);
-    if (!m) { alert('Game yang akan diedit tidak ditemukan.'); this.closeModal(); return; }
+    if (!m) { this.notify('Game yang akan diedit tidak ditemukan.'); this.closeModal(); return; }
     const payload = { match_id: editMatchId, ...form, session_id: m.session_id };
 
     if (this.isInGrace(m)) {
       busy(true);
       const res = await this.cmd('edit_match', payload, { mode: 'direct' });
-      if (res.ok) { this.closeModal(); alert(`✅ Game ${editMatchId} berhasil diperbarui!`); this.render(); return; }
+      if (res.ok) { this.closeModal(); this.notify(`✅ Game ${editMatchId} diperbarui\nTercatat di Riwayat.`); this.render(); return; }
       busy(false);
       if (res.code !== 'NEEDS_APPROVAL') { this.showError(res); return; }
     }
@@ -1930,7 +2016,7 @@ ${domAxis}
 
     const modalHtml = `
       <div class="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-[26px] max-w-md w-full p-6 shadow-2xl border border-domino-border">
+        <div class="bg-white rounded-[26px] max-w-md w-full p-4 sm:p-6 shadow-2xl border border-domino-border">
           <h3 class="text-lg font-black text-domino-black mb-4">Buat Sesi Nongkrong Baru</h3>
           <form onsubmit="app.handleCreateSession(event)">
             <div class="mb-4">
@@ -1972,7 +2058,7 @@ ${domAxis}
     if (!s) return;
     this.showModal(`
       <div class="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-[26px] max-w-md w-full p-6 shadow-2xl border border-domino-border">
+        <div class="bg-white rounded-[26px] max-w-md w-full p-4 sm:p-6 shadow-2xl border border-domino-border">
           <h3 class="text-lg font-black text-domino-black mb-4">Ubah Sesi ${this.esc(s.session_id)}</h3>
           <form onsubmit="app.handleEditSession(event, '${s.session_id}')">
             <div class="mb-4">
@@ -2005,7 +2091,7 @@ ${domAxis}
     e.preventDefault();
     if (this.guardLocked()) return;
     const label = (document.getElementById('edit-ses-label')?.value || '').trim();
-    if (!label) { alert('Nama sesi wajib diisi.'); return; }
+    if (!label) { this.notify('Nama sesi wajib diisi.'); return; }
     const res = await this.cmd('edit_session', {
       session_id: sessionId, label,
       location: (document.getElementById('edit-ses-location')?.value || '').trim(),
@@ -2031,7 +2117,7 @@ ${domAxis}
       return;
     }
     if (!(this.state.config && this.state.config.force_enabled)) {
-      alert(`Sesi "${name}" berisi ${n} game, jadi tidak bisa dihapus langsung.\n\nHapus game-nya satu per satu (butuh pengesahan pemain lain), lalu hapus sesinya.`);
+      this.notify(`Sesi "${name}" berisi ${n} game, jadi tidak bisa dihapus langsung.\n\nHapus game-nya satu per satu (butuh pengesahan pemain lain), lalu hapus sesinya.`);
       return;
     }
     this._change = {
@@ -2124,7 +2210,7 @@ ${domAxis}
 
     if (!mvp) {
       return `
-            <div class="bg-white rounded-[24px] p-5 shadow-card border border-domino-border flex flex-col">
+            <div class="bg-white rounded-[24px] p-4 sm:p-5 shadow-card border border-domino-border flex flex-col">
               <div class="flex items-center justify-between mb-1">
                 <h4 class="font-black text-sm text-domino-black tracking-tight">MVP Hari Ini</h4>
                 <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">MVP</span>
@@ -2143,7 +2229,7 @@ ${domAxis}
     const score = res.comparable ? `Skor ${mvp.performance_index.toFixed(1)}` : 'Belum ada pembanding';
     const chip = (text, cls) => `<span class="px-2 py-0.5 rounded-full text-[10px] font-black ${cls}">${text}</span>`;
     return `
-            <div class="bg-gradient-to-b from-amber-50 to-white rounded-[24px] p-5 shadow-card border border-amber-300 flex flex-col relative overflow-hidden">
+            <div class="bg-gradient-to-b from-amber-50 to-white rounded-[24px] p-4 sm:p-5 shadow-card border border-amber-300 flex flex-col relative overflow-hidden">
               <div class="flex items-center justify-between mb-1">
                 <h4 class="font-black text-sm text-domino-black tracking-tight">${this.esc(title)}</h4>
                 <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-domino-yellow text-amber-950 border border-amber-400">👑 MVP</span>
@@ -2183,7 +2269,7 @@ ${domAxis}
         ${this.state.players.map(p => {
           const pMatches = this.state.matches.filter(m => m.players.includes(p.player_id));
           return `
-            <div class="bg-white rounded-[24px] p-5 shadow-card border border-domino-border flex items-center justify-between">
+            <div class="bg-white rounded-[24px] p-4 sm:p-5 shadow-card border border-domino-border flex items-center justify-between">
               <div class="flex items-center gap-3.5">
                 <div class="w-11 h-11 rounded-2xl bg-domino-yellow border border-amber-400 flex items-center justify-center font-black text-domino-red text-sm shadow-sm">
                   ${p.display_name.substring(0, 2).toUpperCase()}
@@ -2194,7 +2280,7 @@ ${domAxis}
                 </div>
               </div>
               <div class="flex items-center gap-1.5">
-                <button onclick="app.openEditPlayerModal('${p.player_id}')" title="Ubah nama" class="w-7 h-7 rounded-xl hover:bg-amber-50 text-slate-400 hover:text-amber-900 flex items-center justify-center text-sm">✏️</button>
+                <button onclick="app.openEditPlayerModal('${p.player_id}')" title="Ubah nama" class="w-9 h-9 sm:w-7 sm:h-7 rounded-xl hover:bg-amber-50 text-slate-400 hover:text-amber-900 flex items-center justify-center text-sm">✏️</button>
                 ${pMatches.length === 0 && !(this.state.me && this.state.me.player_id === p.player_id) ? `<button onclick="app.deletePlayer('${p.player_id}')" title="Hapus pemain (hanya bila belum punya game)" class="w-7 h-7 rounded-xl hover:bg-rose-50 text-slate-400 hover:text-domino-red flex items-center justify-center text-sm">🗑️</button>` : ''}
                 <button onclick="app.togglePlayerStatus('${p.player_id}')" class="px-3 py-1 text-xs rounded-xl font-black ${p.is_active !== false ? 'bg-amber-100 text-amber-950 border border-amber-300' : 'bg-slate-100 text-slate-400'}">
                 ${p.is_active !== false ? 'Aktif' : 'Nonaktif'}
@@ -2212,7 +2298,7 @@ ${domAxis}
 
     const modalHtml = `
       <div class="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-[26px] max-w-sm w-full p-6 shadow-2xl border border-domino-border">
+        <div class="bg-white rounded-[26px] max-w-sm w-full p-4 sm:p-6 shadow-2xl border border-domino-border">
           <h3 class="text-lg font-black text-domino-black mb-4">Tambah Anggota Baru</h3>
           <form onsubmit="app.handleCreatePlayer(event)">
             <div class="mb-4">
@@ -2242,7 +2328,7 @@ ${domAxis}
     if (!res.ok) { this.showError(res); return; }
     this.closeModal();
     this.render();
-    alert(`✅ ${name} ditambahkan.\nPIN bawaan untuk masuk: ${res.data.default_pin}`);
+    this.notify(`✅ ${name} ditambahkan\nPIN bawaan untuk masuk: ${res.data.default_pin}`);
   }
 
   openEditPlayerModal(pId) {
@@ -2250,7 +2336,7 @@ ${domAxis}
     if (!p) return;
     const modalHtml = `
       <div class="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-[26px] max-w-sm w-full p-6 shadow-2xl border border-domino-border">
+        <div class="bg-white rounded-[26px] max-w-sm w-full p-4 sm:p-6 shadow-2xl border border-domino-border">
           <h3 class="text-lg font-black text-domino-black mb-4">Ubah Nama Anggota</h3>
           <form onsubmit="app.handleEditPlayer(event, '${p.player_id}')">
             <div class="mb-4">
@@ -2316,7 +2402,37 @@ ${domAxis}
         </button>
       </div>
 
-      <div class="bg-white rounded-[26px] overflow-hidden shadow-card border border-domino-border">
+      <div class="md:hidden space-y-3">
+        ${calc.stats.map(p => `
+          <div class="bg-white rounded-[22px] p-4 shadow-card border border-domino-border ${!p.eligible_champion ? 'opacity-80' : ''}">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <h4 class="font-black text-domino-black text-base leading-tight break-words">${this.esc(p.display_name)}</h4>
+                ${!p.eligible_champion ? '<span class="text-[10px] text-amber-700 font-semibold">Belum bersyarat</span>' : ''}
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-[9px] uppercase font-black tracking-wider text-amber-800/70">Indeks</div>
+                <div class="font-black ${p.eligible_champion ? 'text-domino-red text-xl' : 'text-slate-400 text-xl'}">${p.eligible_champion ? p.performance_index : '-'}</div>
+              </div>
+            </div>
+            <div class="mt-3 grid grid-cols-5 gap-1.5 text-center">
+              <div class="rounded-xl bg-amber-50 py-1.5"><div class="font-mono font-black text-domino-black">${p.total_matches}</div><div class="text-[9px] font-bold uppercase text-amber-800/80">Main</div></div>
+              <div class="rounded-xl bg-amber-50 py-1.5"><div class="font-mono font-black text-domino-black">${p.total_sessions}</div><div class="text-[9px] font-bold uppercase text-amber-800/80">Sesi</div></div>
+              <div class="rounded-xl bg-amber-50 py-1.5"><div class="font-mono font-black text-amber-700">${p.total_s100}</div><div class="text-[9px] font-bold uppercase text-amber-800/80">Ratus</div></div>
+              <div class="rounded-xl bg-sky-50 py-1.5"><div class="font-mono font-black text-domino-blue">${p.total_s1000}</div><div class="text-[9px] font-bold uppercase text-sky-800/80">Ribu</div></div>
+              <div class="rounded-xl bg-rose-50 py-1.5"><div class="font-mono font-black text-domino-red">${p.total_loss}</div><div class="text-[9px] font-bold uppercase text-rose-800/80">Kalah</div></div>
+            </div>
+            <div class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+              <div class="flex justify-between"><span class="text-slate-500 font-semibold">Ratus Rate</span><span class="font-mono font-black text-amber-800">${p.s100_rate}%</span></div>
+              <div class="flex justify-between"><span class="text-slate-500 font-semibold">Ribu Rate</span><span class="font-mono font-black text-domino-blue">${p.s1000_rate}%</span></div>
+              <div class="flex justify-between"><span class="text-slate-500 font-semibold">Loss Rate</span><span class="font-mono font-black text-domino-red">${p.loss_rate}%</span></div>
+              <div class="flex justify-between"><span class="text-slate-500 font-semibold">Partisipasi</span><span class="font-mono font-black text-domino-black">${p.participation_rate}%</span></div>
+              <div class="flex justify-between col-span-2"><span class="text-slate-500 font-semibold">Worst Record</span><span class="font-mono font-black text-domino-red">${p.worst_record.count} <span class="text-amber-800 font-semibold">/ sesi</span></span></div>
+            </div>
+          </div>`).join('')}
+      </div>
+
+      <div class="hidden md:block bg-white rounded-[26px] overflow-hidden shadow-card border border-domino-border">
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
             <thead>
@@ -2410,7 +2526,7 @@ ${domAxis}
           <p class="text-xs text-amber-800 font-medium mt-1">Perbandingan khusus pada game yang mereka mainkan bersama.</p>
         </div>
 
-        <div class="bg-white rounded-[26px] p-6 shadow-card border border-domino-border mb-6">
+        <div class="bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border mb-6">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
             <div>
               <label class="block text-xs font-black text-domino-blue uppercase mb-1">Pemain 1</label>
@@ -2431,7 +2547,7 @@ ${domAxis}
           </div>
         </div>
 
-        <div class="bg-white rounded-[26px] p-6 shadow-card border border-domino-border">
+        <div class="bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border">
           <div class="text-center pb-6 border-b border-amber-100">
             <span class="px-4 py-1.5 rounded-full text-xs font-black bg-amber-100 text-amber-950 border border-amber-300">
               ${h2h.shared_matches_count} Pertandingan Bersama
@@ -2440,9 +2556,9 @@ ${domAxis}
 
           <div class="py-6 space-y-6">
             <div>
-              <div class="flex justify-between text-xs font-black mb-1.5">
+              <div class="flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-xs font-black mb-1.5">
                 <span class="text-domino-blue">${player1.display_name}: ${h2h.player_a.losses} kalah</span>
-                <span class="text-amber-900">Total Kalah di Game Bersama</span>
+                <span class="text-amber-900 order-first w-full text-center sm:order-none sm:w-auto">Total Kalah di Game Bersama</span>
                 <span class="text-domino-red">${player2.display_name}: ${h2h.player_b.losses} kalah</span>
               </div>
               <div class="w-full h-3 bg-amber-100 rounded-full overflow-hidden flex">
@@ -2452,9 +2568,9 @@ ${domAxis}
             </div>
 
             <div>
-              <div class="flex justify-between text-xs font-black mb-1.5">
+              <div class="flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-xs font-black mb-1.5">
                 <span class="text-amber-800">${player1.display_name}: ${h2h.player_a.s100} kali</span>
-                <span class="text-amber-900">Ratus di Game Bersama</span>
+                <span class="text-amber-900 order-first w-full text-center sm:order-none sm:w-auto">Ratus di Game Bersama</span>
                 <span class="text-amber-800">${player2.display_name}: ${h2h.player_b.s100} kali</span>
               </div>
               <div class="w-full h-3 bg-amber-100 rounded-full overflow-hidden flex">
@@ -2464,9 +2580,9 @@ ${domAxis}
             </div>
 
             <div>
-              <div class="flex justify-between text-xs font-black mb-1.5">
+              <div class="flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-xs font-black mb-1.5">
                 <span class="text-domino-blue">${player1.display_name}: ${h2h.player_a.s1000} kali</span>
-                <span class="text-amber-900">Ribu di Game Bersama</span>
+                <span class="text-amber-900 order-first w-full text-center sm:order-none sm:w-auto">Ribu di Game Bersama</span>
                 <span class="text-domino-blue">${player2.display_name}: ${h2h.player_b.s1000} kali</span>
               </div>
               <div class="w-full h-3 bg-amber-100 rounded-full overflow-hidden flex">
@@ -2498,7 +2614,7 @@ ${domAxis}
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
         ${calc.awards.map(aw => `
-          <div class="bg-white rounded-[26px] p-6 shadow-card border border-domino-border flex flex-col justify-between">
+          <div class="bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border flex flex-col justify-between">
             <div>
               <div class="flex items-center justify-between mb-2">
                 <h4 class="font-black text-domino-black text-base flex items-center gap-2">
@@ -2530,8 +2646,8 @@ ${domAxis}
             </div>
 
             ${aw.winners.length > 0 ? `
-              <button onclick="app.openCertificateModal('${aw.id}')" class="w-full py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-amber-950 font-black text-xs rounded-2xl shadow-sm transition flex items-center justify-center gap-1.5 active:scale-95 border border-amber-400">
-                <span>📜</span> Cetak Sertifikat Digital
+              <button onclick="app.openPiagamModal('${aw.id}')" class="w-full py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-amber-950 font-black text-xs rounded-2xl shadow-sm transition flex items-center justify-center gap-1.5 active:scale-95 border border-amber-400">
+                <span>📜</span> Cetak Piagam Digital
               </button>
             ` : ''}
           </div>
@@ -2554,67 +2670,94 @@ ${domAxis}
     return map[id] || '🏆';
   }
 
-  openCertificateModal(awardId) {
+  // Sudut hias piagam (gambar untuk pojok kiri atas; tiga pojok lain dibalik lewat CSS)
+  piagamCornerSvg() {
+    const gold = '#D4A83C';
+    const rays = [14, 24, 34, 56, 66, 76].map(deg => { const r = deg * Math.PI / 180; return `<line x1="${(78 * Math.cos(r)).toFixed(1)}" y1="${(78 * Math.sin(r)).toFixed(1)}" x2="${(132 * Math.cos(r)).toFixed(1)}" y2="${(132 * Math.sin(r)).toFixed(1)}"/>`; }).join('');
+    return `<svg class="pg-corner" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
+      <path d="M0 0H200A200 200 0 0 1 0 200Z" fill="#fff"/>
+      <g fill="none" stroke="${gold}" stroke-width="3">
+        <path d="M200 0A200 200 0 0 1 0 200"/>
+        <path d="M168 0A168 168 0 0 1 0 168" stroke-width="1.6" stroke-dasharray="9 7"/>
+        <circle cx="0" cy="0" r="52"/><circle cx="0" cy="0" r="34" stroke-width="2"/>
+        <circle cx="100" cy="0" r="30"/><circle cx="100" cy="0" r="18" stroke-width="2"/>
+        <circle cx="0" cy="100" r="30"/><circle cx="0" cy="100" r="18" stroke-width="2"/>
+        <g stroke-width="2.2" stroke-linecap="round">${rays}</g>
+      </g>
+      <g fill="${gold}"><circle cx="0" cy="0" r="12"/><circle cx="100" cy="0" r="7"/><circle cx="0" cy="100" r="7"/></g>
+    </svg>`;
+  }
+
+  // Lambang domino untuk kop piagam (kartu domino 6-5 dengan titik merah)
+  piagamEmblemSvg() {
+    const pip = (x, y) => `<circle cx="${x}" cy="${y}" r="4.2" fill="#B91C1C"/>`;
+    const top = [[16, 14], [32, 14], [16, 26], [32, 26], [16, 38], [32, 38]].map(([x, y]) => pip(x, y)).join('');
+    const bottom = [[16, 62], [32, 62], [24, 70], [16, 78], [32, 78]].map(([x, y]) => pip(x, y)).join('');
+    return `<svg viewBox="0 0 48 96" class="pg-emblem" aria-hidden="true" focusable="false">
+      <rect x="2" y="2" width="44" height="92" rx="9" fill="#FACC15" stroke="#B8860B" stroke-width="3"/>
+      <line x1="8" y1="48" x2="40" y2="48" stroke="#B8860B" stroke-width="3" stroke-linecap="round"/>
+      ${top}${bottom}
+    </svg>`;
+  }
+
+  openPiagamModal(awardId) {
     // Data penghargaan diambil dari hitungan, bukan dari teks di atribut HTML (aman dari nama berbahaya)
-    const aw = this.getCalculations().awards.find(a => a.id === awardId);
+    const calc = this.getCalculations();
+    const idx = calc.awards.findIndex(a => a.id === awardId);
+    const aw = calc.awards[idx];
     if (!aw || !aw.winners.length) return;
+    const name = String(aw.winners[0].name || '');
     const title = this.esc(aw.title);
-    const winnerName = this.esc(aw.winners[0].name);
+    const winnerName = this.esc(name);
     const value = this.esc(aw.winners[0].value);
     const desc = this.esc(aw.desc);
     const season = this.state.seasons.find(s => s.season_id === this.state.current_season_id);
+    const seasonName = season ? this.esc(season.season_name) : '';
+    const yearM = season ? String(season.season_name || '').match(/\b(20\d{2})\b/) : null;
+    const year = yearM ? yearM[1] : String(new Date().getFullYear());
     const dateStr = new Date().toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' });
+    const league = this.esc(String(this.state.settings.league_name || 'Domino League').toUpperCase());
+    const organizer = this.esc(this.state.settings.organizer_name || 'Panitia Domino League');
+    const seqNo = String(idx + 1).padStart(3, '0');
+    const nomor = this.esc(`${seqNo}/DL/${season ? season.season_id : 'SEASON'}/${year}`);
+    const nameSize = name.length > 26 ? 'pg-name-s' : name.length > 17 ? 'pg-name-m' : '';
 
     const modalHtml = `
       <div class="modal-backdrop fixed inset-0 bg-black/60 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto">
-        <div class="bg-white rounded-[28px] max-w-2xl w-full p-6 shadow-2xl border border-domino-border">
+        <div class="cert-modal bg-white rounded-[28px] w-full p-4 sm:p-6 shadow-2xl border border-domino-border">
           <div class="flex items-center justify-between pb-3 border-b border-amber-100 mb-4">
-            <h3 class="text-base font-black text-domino-black">Sertifikat Digital Resmi</h3>
-            <button data-close-modal class="text-slate-400 hover:text-domino-black text-lg">&times;</button>
+            <h3 class="text-base font-black text-domino-black">Piagam Digital Resmi</h3>
+            <button data-close-modal class="w-9 h-9 text-slate-400 hover:text-domino-black text-2xl leading-none" aria-label="Tutup">&times;</button>
           </div>
 
-          <div id="printable-certificate" class="relative bg-[#FFFDF0] text-slate-900 p-8 rounded-2xl border-8 border-double border-domino-red shadow-inner text-center font-serif">
-            <div class="border-2 border-amber-600/40 p-6 rounded-xl">
-              <p class="text-xs uppercase tracking-widest font-sans font-black text-domino-red mb-1">
-                ${this.state.settings.league_name || 'DOMINO LEAGUE INDONESIA (ACBC)'}
-              </p>
-              <h2 class="text-2xl font-black text-slate-900 uppercase tracking-wide mb-1 font-serif">
-                SERTIFIKAT PENGHARGAAN
-              </h2>
-              <p class="text-xs italic text-amber-900 mb-5 font-sans">Diberikan secara terhormat kepada:</p>
-
-              <h1 class="text-3xl font-black text-domino-red tracking-wider mb-2 font-serif uppercase border-b-2 border-amber-400 pb-2 inline-block px-8">
-                ${winnerName}
-              </h1>
-
-              <p class="text-xs text-slate-600 mt-4 font-sans font-semibold">Atas pencapaian luar biasa sebagai peraih:</p>
-              <h3 class="text-xl font-black text-domino-black uppercase tracking-wide mt-1">
-                ${title}
-              </h3>
-              <p class="text-xs text-amber-900 font-sans italic mt-1 max-w-md mx-auto">
-                "${desc}" (Pencapaian: ${value})
-              </p>
-
-              <p class="text-[11px] text-slate-500 font-sans mt-4">
-                Kompetisi: <strong>${season ? season.season_name : ''}</strong>
-              </p>
-
-              <div class="mt-8 pt-6 border-t border-amber-800/20 grid grid-cols-2 gap-8 text-xs font-sans">
-                <div>
-                  <p class="text-slate-400 text-[10px]">Tanggal:</p>
-                  <p class="font-bold text-slate-800 mt-1">${dateStr}</p>
+          <p class="sm:hidden text-[11px] text-amber-800 mb-2">Pratinjau diperkecil agar muat di layar. Tekan Cetak / Simpan PDF untuk ukuran penuh (A4 lanskap).</p>
+          <div class="cert-scroll">
+            <div id="printable-piagam">
+              <div class="pg-red"></div>
+              <div class="pg-panel"></div>
+              <div class="pg-frame">${this.piagamCornerSvg().replace('class="pg-corner"', 'class="pg-corner tl"')}${this.piagamCornerSvg().replace('class="pg-corner"', 'class="pg-corner tr"')}${this.piagamCornerSvg().replace('class="pg-corner"', 'class="pg-corner bl"')}${this.piagamCornerSvg().replace('class="pg-corner"', 'class="pg-corner br"')}</div>
+              <div class="pg-content">
+                <div class="pg-head">
+                  ${this.piagamEmblemSvg()}
+                  <div class="pg-league">${league}</div>
+                  <div class="pg-season"><span class="pg-season-year">${this.esc(year)}</span><span class="pg-season-label">SEASON</span></div>
                 </div>
-                <div>
-                  <p class="text-slate-400 text-[10px]">Ketua / Penyelenggara:</p>
-                  <p class="font-bold text-slate-800 mt-1">${this.state.settings.organizer_name || 'Panitia Domino League'}</p>
-                  <div class="w-24 h-0.5 bg-domino-red mx-auto mt-4"></div>
-                </div>
+                <h2 class="pg-title">PIAGAM PENGHARGAAN</h2>
+                <p class="pg-nomor">Nomor: ${nomor}</p>
+                <p class="pg-given">Diberikan Kepada:</p>
+                <p class="pg-name ${nameSize}">${winnerName}</p>
+                <div class="pg-rule"></div>
+                <p class="pg-for">Atas Pencapaiannya Sebagai</p>
+                <p class="pg-desc"><strong>${title}</strong> pada ${seasonName}. ${desc} (Pencapaian: ${value})</p>
+                <p class="pg-date">${this.esc(dateStr)}</p>
+                <p class="pg-sign-label">Ketua / Penyelenggara</p>
+                <p class="pg-sign">${organizer}</p>
               </div>
             </div>
           </div>
 
-          <div class="mt-6 flex justify-between items-center pt-3 border-t border-amber-100">
-            <span class="text-xs text-amber-800">Siap cetak atau simpan ke PDF.</span>
+          <div class="mt-6 flex flex-wrap justify-between items-center gap-3 pt-3 border-t border-amber-100">
+            <span class="text-xs text-amber-800">Siap cetak atau simpan ke PDF (kertas A4 lanskap).</span>
             <div class="flex gap-2">
               <button type="button" data-close-modal class="px-4 py-2 text-xs font-bold text-slate-500">Tutup</button>
               <button onclick="window.print()" class="px-5 py-2.5 bg-domino-red hover:bg-domino-redHover text-white font-black text-xs rounded-xl shadow transition">
@@ -2646,7 +2789,7 @@ ${domAxis}
 
       <div class="space-y-4">
         ${this.state.season_snapshots.map(snap => `
-          <div class="bg-white rounded-[24px] p-5 shadow-card border border-domino-border">
+          <div class="bg-white rounded-[24px] p-4 sm:p-5 shadow-card border border-domino-border">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-amber-100 pb-3 mb-3">
               <div>
                 <h4 class="font-black text-domino-black text-base">${snap.season_name}</h4>
@@ -2675,12 +2818,12 @@ ${domAxis}
     if (this.guardLocked()) return;
     const calc = this.getCalculations();
     if (calc.totalSeasonMatches === 0) {
-      alert('Season ini belum memiliki game sama sekali, jadi belum bisa difinalisasi.');
+      this.notify('Season ini belum memiliki game sama sekali, jadi belum bisa difinalisasi.');
       return;
     }
     const modalHtml = `
       <div class="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-[26px] max-w-md w-full p-6 shadow-2xl border border-domino-border">
+        <div class="bg-white rounded-[26px] max-w-md w-full p-4 sm:p-6 shadow-2xl border border-domino-border">
           <h3 class="text-lg font-black text-domino-black mb-2">Konfirmasi Finalisasi Season</h3>
           <p class="text-xs text-amber-900 mb-4">
             Proses ini akan mengunci season <strong>${calc.season ? calc.season.season_name : ''}</strong> dan menyimpan snapshot hasil akhir.
@@ -2718,7 +2861,7 @@ ${domAxis}
   async executeFinalizeSeason() {
     const season = this.state.seasons.find(s => s.season_id === this.state.current_season_id);
     if (!season || season.status === 'finalized') {
-      alert('Season ini sudah difinalisasi.');
+      this.notify('Season ini sudah difinalisasi.');
       this.closeModal();
       return;
     }
@@ -2734,14 +2877,14 @@ ${domAxis}
 
   openNewSeasonModal() {
     if (this.state.seasons.some(s => s.status === 'active')) {
-      alert('Masih ada season yang aktif. Finalisasi season tersebut terlebih dahulu.');
+      this.notify('Masih ada season yang aktif. Finalisasi season tersebut terlebih dahulu.');
       return;
     }
     const n = this.state.seasons.length + 1;
     const today = new Date().toISOString().split('T')[0];
     const modalHtml = `
       <div class="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-[26px] max-w-md w-full p-6 shadow-2xl border border-domino-border">
+        <div class="bg-white rounded-[26px] max-w-md w-full p-4 sm:p-6 shadow-2xl border border-domino-border">
           <h3 class="text-lg font-black text-domino-black mb-1">Mulai Season Baru</h3>
           <p class="text-xs text-amber-800 mb-4">Semua pemain dibawa ke season baru. Statistik dimulai dari nol; riwayat season lama tetap aman di arsip.</p>
           <form onsubmit="app.handleCreateSeason(event)">
@@ -2799,7 +2942,7 @@ ${domAxis}
           <p class="text-xs text-amber-800 font-medium mt-1">Konfigurasi URL Webhook Google Apps Script, ambang batas, dan dataset.</p>
         </div>
 
-        <div class="bg-white rounded-[26px] p-6 shadow-card border border-domino-border">
+        <div class="bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border">
           <div class="flex items-center justify-between pb-4 border-b border-amber-100 mb-4">
             <div class="flex items-center gap-3">
               <span class="w-10 h-10 rounded-2xl bg-amber-100 text-domino-red flex items-center justify-center font-black text-lg border border-amber-300">📊</span>
@@ -2843,7 +2986,7 @@ ${domAxis}
           </div>
         </div>
 
-        <div class="bg-white rounded-[26px] p-6 shadow-card border border-domino-border">
+        <div class="bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border">
           <h4 class="font-black text-domino-black text-base mb-4">Pengaturan Ambang Batas Minimal</h4>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
@@ -2864,7 +3007,7 @@ ${domAxis}
           </button>
         </div>
 
-        <div class="bg-white rounded-[26px] p-6 shadow-card border border-domino-border">
+        <div class="bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border">
           <h4 class="font-black text-domino-black text-base mb-2">Cadangan Data</h4>
           <p class="text-xs text-amber-800 font-medium mb-4">
             Unduh seluruh data liga sebagai file JSON dan simpan di tempat lain (misalnya Google Drive). Bila data hilang,
@@ -2885,7 +3028,7 @@ ${domAxis}
           <p class="text-[11px] text-amber-800 mt-3">Cadangan Otomatis Server: server menyimpan 40 salinan terbaru sebelum aksi penting. Bila data rusak atau salah hapus, pilih salinan lalu pulihkan di sini (kata sandi paksa dan FINAL). PIN semua pemain kembali ke bawaan.</p>
         </div>
 
-        <div class="bg-white rounded-[26px] p-6 shadow-card border border-domino-border">
+        <div class="bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border">
           <h4 class="font-black text-domino-black text-base mb-2">Manajemen Dataset</h4>
           <p class="text-xs text-amber-800 font-medium mb-4">
             Pilih apakah ingin menggunakan dataset [DEMO] lengkap untuk pengujian atau beralih ke data riil baru yang bersih.
@@ -2906,7 +3049,7 @@ ${domAxis}
   // Semua pengaturan sinkronisasi Google Sheets wajib kata sandi paksa (anti salah pencet)
   askSyncPassword(opts) {
     if (!(this.state.config && this.state.config.force_enabled)) {
-      alert('Pengaturan sinkronisasi memakai kata sandi paksa. Atur FORCE_PASSWORD di server terlebih dahulu.');
+      this.notify('Pengaturan sinkronisasi memakai kata sandi paksa. Atur FORCE_PASSWORD di server terlebih dahulu.');
       return false;
     }
     this._change = { forceOnly: true, noReason: true, submitLabel: 'Lanjutkan', ...opts };
@@ -2917,7 +3060,7 @@ ${domAxis}
   async saveWebhookUrl() {
     const url = (document.getElementById('setting-webhook-url')?.value || '').trim();
     if (url && !/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) {
-      alert('URL harus berupa alamat Google Apps Script (https://script.google.com/macros/s/.../exec).');
+      this.notify('URL harus berupa alamat Google Apps Script (https://script.google.com/macros/s/.../exec).');
       return;
     }
     if (!url && this.state.settings.sheets_webhook_set && !confirm('Kolom kosong akan MENGHAPUS URL yang tersimpan. Lanjutkan?')) return;
@@ -2930,7 +3073,7 @@ ${domAxis}
       submitLabel: 'Simpan URL',
       onDone: async (res) => {
         if (!res.ok) { this.showError(res); return; }
-        alert('✅ URL Google Apps Script Webhook berhasil disimpan!');
+        this.notify('✅ URL Google Apps Script Webhook berhasil disimpan!');
         this.render();
       }
     });
@@ -2946,7 +3089,7 @@ ${domAxis}
     if (!ok) return;
     const res = await this.cmd('update_settings', { settings }, { confirm: 'FINAL' });
     if (!res.ok) { this.showError(res); return; }
-    alert('✅ Pengaturan ambang batas berhasil diperbarui!');
+    this.notify('✅ Pengaturan ambang batas berhasil diperbarui!');
     this.render();
   }
 
@@ -2974,7 +3117,7 @@ ${domAxis}
     if (!res.ok) { this.showError(res); return; }
     try { localStorage.removeItem('domino_season'); } catch (e) { /* abaikan */ }
     this.applyServerState({ ...this.state, players: this.state.players });
-    alert('Data [DEMO] berhasil dimuat!');
+    this.notify('Data [DEMO] berhasil dimuat!');
     this.render();
   }
 
@@ -2984,7 +3127,7 @@ ${domAxis}
     const res = await this.cmd('reset_real', {}, { confirm: 'FINAL' });
     if (!res.ok) { this.showError(res); return; }
     try { localStorage.removeItem('domino_season'); } catch (e) { /* abaikan */ }
-    alert('✅ Mode Data Asli aktif! Anda dapat mulai menginput game riil.');
+    this.notify('✅ Mode Data Asli aktif! Anda dapat mulai menginput game riil.');
     await this.loadState(true);
     this.render();
   }
@@ -2992,7 +3135,7 @@ ${domAxis}
   openScriptGuideModal() {
     const modalHtml = `
       <div class="modal-backdrop fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-[28px] max-w-2xl w-full p-6 shadow-2xl border border-domino-border">
+        <div class="bg-white rounded-[28px] max-w-2xl w-full p-4 sm:p-6 shadow-2xl border border-domino-border">
           <div class="flex items-center justify-between pb-3 border-b border-amber-100 mb-4">
             <h3 class="text-base font-black text-domino-black">Panduan Skrip Google Apps Script</h3>
             <button data-close-modal class="text-slate-400 hover:text-domino-black">&times;</button>
@@ -3040,13 +3183,13 @@ ${domAxis}
     if (el) {
       el.select();
       navigator.clipboard.writeText(el.value);
-      alert('✅ Skrip Google Apps Script berhasil disalin!');
+      this.notify('✅ Skrip Google Apps Script berhasil disalin!');
     }
   }
 
   testSheetsConnection() {
     if (!this.state.settings.sheets_webhook_set) {
-      alert('Masukkan Webhook URL terlebih dahulu!');
+      this.notify('Masukkan Webhook URL terlebih dahulu!');
       return;
     }
     this.askSyncPassword({
@@ -3073,7 +3216,7 @@ ${domAxis}
 
   syncToGoogleSheets(showNotification = true) {
     if (!this.state.settings.sheets_webhook_set) {
-      if (showNotification) alert('URL Google Apps Script belum diisi di menu Pengaturan!');
+      if (showNotification) this.notify('URL Google Apps Script belum diisi di menu Pengaturan!');
       return;
     }
     this.askSyncPassword({
@@ -3085,7 +3228,7 @@ ${domAxis}
       submitLabel: 'Sinkronkan',
       onDone: async (res) => {
         if (res.ok) {
-          if (showNotification) alert('✅ Seluruh data berhasil disinkronkan ke Google Spreadsheet!');
+          if (showNotification) this.notify('✅ Seluruh data berhasil disinkronkan ke Google Spreadsheet!');
         } else if (showNotification) {
           this.showError({ ...res, error: 'Gagal menyinkronkan ke Google Sheets: ' + (res.error || 'alasan tidak diketahui') });
         }

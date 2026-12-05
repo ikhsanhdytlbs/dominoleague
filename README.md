@@ -1,6 +1,6 @@
 # 🀄 DOMINO LEAGUE - Web App, Statistik & Sync Google Sheets
 
-Aplikasi web untuk mencatat skor sesi nongkrong, klasemen, arsip season, dan sertifikat penghargaan.
+Aplikasi web untuk mencatat skor sesi nongkrong, klasemen, arsip season, dan piagam penghargaan.
 Bisa dibuka dari HP atau komputer mana pun. **Setiap orang masuk dengan PIN pemain**, sehingga semua perubahan
 tercatat atas nama yang jelas, dan perubahan pada game yang sudah tercatat harus disahkan pemain lain.
 
@@ -142,7 +142,7 @@ Sheet yang dibuat otomatis: `01_Dashboard_Leaderboard`, `02_Data_Pemain`, `03_Da
 2. **Input cepat untuk HP**: wajib 4 pemain berbeda, catat kalah serta kejadian **Ratus** dan **Ribu**.
 3. **Sesi nongkrong**, master data pemain (tambah, ubah nama, aktif/nonaktif).
 4. **Statistik akumulatif & rasio**, **Head to Head**.
-5. **8 Penghargaan Season** + sertifikat digital siap cetak/PDF.
+5. **8 Penghargaan Season** + piagam digital siap cetak/PDF.
 6. **Finalisasi & Arsip**: kunci season dengan snapshot hasil, **Mulai Season Baru**, **Buka Kunci**.
 7. **Ekspor CSV** (dapat dibuka di Excel).
 8. **Mode DEMO / Data Asli**: dataset contoh `[DEMO]`, lalu beralih ke data kosong saat siap dipakai.
