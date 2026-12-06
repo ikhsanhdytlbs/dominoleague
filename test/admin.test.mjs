@@ -39,6 +39,26 @@ let s = await state(tkB);
 t('pemain tanpa riwayat bisa dihapus dan tercatat', r.ok && !s.players.some(p => p.player_id === newId) && s.audit_log[0].action === 'delete_player', s.audit_log[0]);
 r = await login('0011'); t('PIN pemain yang dihapus tidak berlaku', r.http === 401, r);
 
+// ---- Dom (menang) dan komponen perhitungan PI
+r = await cmd(tkB, 'add_match', { session_id: 'SES004', players: ['PL01', 'PL02', 'PL03', 'PL04'], losses: { PL02: 1 }, ratus: {}, ribu: {}, dom: { PL01: 2, PL03: 1 }, notes: 'uji dom' });
+const domMatch = r.data && r.data.match_id; s = await state(tkB);
+const domEv = s.special_events.filter(e => e.match_id === domMatch && e.event_type === 'DOM');
+t('game dengan Dom tersimpan: Dom PL01 = 2 dan PL03 = 1', r.ok && domEv.length === 2 && domEv.find(e => e.player_id === 'PL01').quantity === 2 && domEv.find(e => e.player_id === 'PL03').quantity === 1, domEv);
+t('Dom tidak tercampur dengan Ratus dan Ribu', !s.special_events.some(e => e.match_id === domMatch && e.event_type !== 'DOM'));
+r = await cmd(tkB, 'edit_match', { match_id: domMatch, session_id: 'SES004', players: ['PL01', 'PL02', 'PL03', 'PL04'], losses: { PL02: 1 }, ratus: { PL04: 1 }, ribu: {}, dom: { PL01: 3 }, notes: 'uji dom' }, { mode: 'direct' }); s = await state(tkB);
+const domEv2 = s.special_events.filter(e => e.match_id === domMatch);
+t('edit game: Dom berubah, Ratus ikut, event lama terganti', r.ok && domEv2.some(e => e.event_type === 'DOM' && e.player_id === 'PL01' && e.quantity === 3) && !domEv2.some(e => e.event_type === 'DOM' && e.player_id === 'PL03') && domEv2.some(e => e.event_type === 'S100' && e.player_id === 'PL04'), domEv2);
+t('pengaturan bawaan: Dom belum ikut PI', s.settings.pi_use_dom === false && s.settings.pi_use_s100 === true && s.settings.pi_use_s1000 === true && s.settings.pi_use_loss === true, s.settings);
+r = await cmd(tkB, 'update_settings', { settings: { pi_use_dom: true } }); t('ubah komponen PI tanpa FINAL ditolak', r.code === 'NEED_FINAL', r);
+r = await cmd(tkB, 'update_settings', { settings: { pi_use_dom: true } }, { confirm: 'FINAL' }); s = await state(tkB);
+t('Dom dinyalakan dengan FINAL (tanpa kata sandi paksa), tercatat', r.ok && s.settings.pi_use_dom === true && s.audit_log[0].action === 'update_settings', s.audit_log[0]);
+r = await cmd(tkB, 'update_settings', { settings: { pi_use_s100: false, pi_use_s1000: false, pi_use_loss: false, pi_use_dom: false } }, { confirm: 'FINAL' });
+t('semua komponen dimatikan ditolak', r.code === 'BAD_SETTING', r);
+r = await cmd(tkB, 'update_settings', { settings: { pi_use_dom: false } }, { confirm: 'FINAL' }); s = await state(tkB);
+t('Dom dimatikan lagi', r.ok && s.settings.pi_use_dom === false);
+r = await cmd(tkB, 'delete_match', { match_id: domMatch }, { mode: 'direct' }); s = await state(tkB);
+t('hapus game: event Dom ikut terhapus', (r.ok || r.code === 'NEEDS_APPROVAL') && (r.code === 'NEEDS_APPROVAL' || !s.special_events.some(e => e.match_id === domMatch)), r);
+
 // ---- cadangan otomatis server
 r = await cmd(tkB, 'finalize_season', { season_id: 'SSN-2026-S2' }, { confirm: 'FINAL' }); t('aksi penting (finalisasi) membuat cadangan', r.ok, r);
 r = await cmd(tkB, 'list_backups'); t('daftar cadangan tanpa kata sandi ditolak', r.code === 'BAD_MODE', r);

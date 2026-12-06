@@ -218,6 +218,38 @@ app.askFinal = askedBefore2; app.closeModal();
   t('semua pesan memakai notifikasi kartu (tidak ada alert langsung selain cadangan)', (appSrc.match(/(^|[^.\w])alert\(/g) || []).length === 1);
 }
 
+// ---- Dom (menang) dan komponen perhitungan PI di layar ----
+{
+  ['PL01', 'PL02', 'PL03', 'PL04'].forEach((p, i) => { inputs['match-player-' + (i + 1)] = { value: p }; });
+  inputs['dom-PL01'] = { value: '2' }; inputs['dom-PL03'] = { value: '1' };
+  const f = app.collectMatchForm('SES004');
+  t('formulir game mengirim Dom per pemain', f && f.dom.PL01 === 2 && f.dom.PL03 === 1 && f.dom.PL02 === 0 && f.dom.PL04 === 0, f && f.dom);
+  ['match-player-1', 'match-player-2', 'match-player-3', 'match-player-4', 'dom-PL01', 'dom-PL03'].forEach(k => delete inputs[k]);
+  const srcApp = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+  t('Input Skor punya kolom Dom di tiap pemain', srcApp.includes('id="dom-${pId}"') && srcApp.includes("app.adjustCounter('dom-${pId}'"));
+  t('rekap sesi dan statistik menampilkan Dom', srcApp.includes('Rekap Dom (Menang) di Sesi Ini') && srcApp.includes('Dom Rate') && srcApp.includes('total_dom'));
+
+  app.state.current_tab = 'settings'; app.renderSettings();
+  const sv = els['view-settings'].innerHTML;
+  t('Pengaturan: kartu komponen PI dengan empat saklar dan rumus', sv.includes('Komponen Perhitungan Indeks Performa') && ['pi-use-s100', 'pi-use-s1000', 'pi-use-loss', 'pi-use-dom'].every(id => sv.includes(`id="${id}"`)) && sv.includes('PI = (Persentil Ratus + Persentil Ribu + (100 − Persentil Kalah)) ÷ 3'));
+  const setChecked = (a, b, c, d) => { inputs['pi-use-s100'] = { checked: a }; inputs['pi-use-s1000'] = { checked: b }; inputs['pi-use-loss'] = { checked: c }; inputs['pi-use-dom'] = { checked: d }; };
+  inputs['pi-formula-preview'] = { textContent: '' };
+  setChecked(true, true, true, true); app.onPiToggle(inputs['pi-use-dom']);
+  t('menyalakan Dom: rumus pratinjau otomatis menjadi empat komponen', inputs['pi-formula-preview'].textContent === 'PI = (Persentil Ratus + Persentil Ribu + (100 − Persentil Kalah) + Persentil Dom) ÷ 4', inputs['pi-formula-preview']);
+  setChecked(false, true, true, false); app.onPiToggle(inputs['pi-use-s100']);
+  t('mematikan Ratus: rumus menjadi dua komponen', inputs['pi-formula-preview'].textContent === 'PI = (Persentil Ribu + (100 − Persentil Kalah)) ÷ 2', inputs['pi-formula-preview']);
+  setChecked(false, false, false, false); alerts = []; const last = inputs['pi-use-loss']; app.onPiToggle(last);
+  t('mematikan komponen terakhir ditolak: saklar kembali aktif', last.checked === true && alerts.at(-1) && alerts.at(-1).includes('Minimal satu komponen'), alerts);
+
+  const askedB = app.askFinal; let askedMsg = ''; app.askFinal = async (ti, msg) => { askedMsg = msg; return true; };
+  setChecked(true, true, true, true); await app.savePiComponents();
+  t('simpan komponen PI: minta FINAL, rumus baru disebut, tersimpan di server', askedMsg.includes('Persentil Dom') && app.state.settings.pi_use_dom === true, askedMsg);
+  app.renderStats ? app.renderStats() : null;
+  setChecked(true, true, true, false); await app.savePiComponents(); app.askFinal = askedB;
+  t('Dom dimatikan lagi lewat layar', app.state.settings.pi_use_dom === false);
+  ['pi-use-s100', 'pi-use-s1000', 'pi-use-loss', 'pi-use-dom', 'pi-formula-preview'].forEach(k => delete inputs[k]);
+}
+
 // ---- Piagam Penghargaan (bukan lagi "sertifikat") ----
 {
   const calcNow = app.getCalculations(); const aw = calcNow.awards.find(a => a.winners.length);

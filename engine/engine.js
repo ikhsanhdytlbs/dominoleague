@@ -169,16 +169,16 @@ function parseForm(p, sessionId) {
     session_id: sessionId,
     players: players.slice(),
     notes: clean(p.notes, 200),
-    losses: counts(p.losses), ratus: counts(p.ratus), ribu: counts(p.ribu)
+    losses: counts(p.losses), ratus: counts(p.ratus), ribu: counts(p.ribu), dom: counts(p.dom)
   };
 }
 
 function formFromMatch(m) {
-  const f = { session_id: m.session_id, players: m.players.slice(), notes: m.notes || '', losses: {}, ratus: {}, ribu: {} };
-  m.players.forEach(p => { f.losses[p] = 0; f.ratus[p] = 0; f.ribu[p] = 0; });
+  const f = { session_id: m.session_id, players: m.players.slice(), notes: m.notes || '', losses: {}, ratus: {}, ribu: {}, dom: {} };
+  m.players.forEach(p => { f.losses[p] = 0; f.ratus[p] = 0; f.ribu[p] = 0; f.dom[p] = 0; });
   db.loss_events.filter(l => l.match_id === m.match_id).forEach(l => { if (l.player_id in f.losses) f.losses[l.player_id] += Number(l.loss_count) || 0; });
   db.special_events.filter(e => e.match_id === m.match_id).forEach(e => {
-    const key = e.event_type === 'S1000' ? 'ribu' : 'ratus';
+    const key = e.event_type === 'S1000' ? 'ribu' : e.event_type === 'DOM' ? 'dom' : 'ratus';
     if (e.player_id in f[key]) f[key][e.player_id] += Number(e.quantity) || 0;
   });
   return f;
@@ -189,7 +189,7 @@ function describe(form) {
     const t = Object.entries(obj).filter(([, v]) => v > 0).map(([p, v]) => `${nm(p)} ${v}`).join(', ');
     return t ? ` | ${label}: ${t}` : '';
   };
-  return form.players.map(nm).join(', ') + part('Kalah', form.losses) + part('Ratus', form.ratus) + part('Ribu', form.ribu) +
+  return form.players.map(nm).join(', ') + part('Kalah', form.losses) + part('Ratus', form.ratus) + part('Ribu', form.ribu) + part('Dom', form.dom || {}) +
     (form.notes ? ` | Catatan: ${form.notes}` : '');
 }
 
@@ -200,8 +200,8 @@ function buildEvents(matchId, sessionId, form) {
     if (form.losses[pid] > 0) {
       loss.push({ loss_id: nextId('L', [...db.loss_events, ...loss], 'loss_id', 3), match_id: matchId, session_id: sessionId, player_id: pid, player_name: name, loss_count: form.losses[pid] });
     }
-    [['S100', 'ratus'], ['S1000', 'ribu']].forEach(([type, key]) => {
-      if (form[key][pid] > 0) {
+    [['S100', 'ratus'], ['S1000', 'ribu'], ['DOM', 'dom']].forEach(([type, key]) => {
+      if (form[key] && form[key][pid] > 0) {
         special.push({ event_id: nextId('EV', [...db.special_events, ...special], 'event_id', 3), match_id: matchId, session_id: sessionId, player_id: pid, player_name: name, event_type: type, quantity: form[key][pid] });
       }
     });
@@ -395,10 +395,10 @@ COMMANDS.restore_match = ctx => {
   if (findMatch(rec.match.match_id)) fail(409, 'EXISTS', 'Game ini sudah ada.');
   assertUnlocked(rec.match.season_id);
   rec.match.players.forEach(pid => { if (!db.players.some(x => x.player_id === pid)) fail(400, 'BAD_PLAYERS', 'Pemain tidak dikenal: ' + pid); });
-  const form = { session_id: rec.match.session_id, players: rec.match.players, notes: rec.match.notes || '', losses: {}, ratus: {}, ribu: {} };
-  rec.match.players.forEach(p => { form.losses[p] = 0; form.ratus[p] = 0; form.ribu[p] = 0; });
+  const form = { session_id: rec.match.session_id, players: rec.match.players, notes: rec.match.notes || '', losses: {}, ratus: {}, ribu: {}, dom: {} };
+  rec.match.players.forEach(p => { form.losses[p] = 0; form.ratus[p] = 0; form.ribu[p] = 0; form.dom[p] = 0; });
   rec.loss_events.forEach(l => { if (l.player_id in form.losses) form.losses[l.player_id] += Number(l.loss_count) || 0; });
-  rec.special_events.forEach(e => { const k = e.event_type === 'S1000' ? 'ribu' : 'ratus'; if (e.player_id in form[k]) form[k][e.player_id] += Number(e.quantity) || 0; });
+  rec.special_events.forEach(e => { const k = e.event_type === 'S1000' ? 'ribu' : e.event_type === 'DOM' ? 'dom' : 'ratus'; if (e.player_id in form[k]) form[k][e.player_id] += Number(e.quantity) || 0; });
   return gate(ctx, {
     type: 'restore_match', matchId: rec.match.match_id, match: null, seasonId: rec.match.season_id, eligible: rec.match.players.slice(),
     payload: { record: rec }, baseRev: 0, summary: `pemulihan game ${rec.match.match_id}`, beforeText: '(game tidak ada)', afterText: describe(form),
@@ -722,6 +722,13 @@ COMMANDS.update_settings = async ctx => {
   ['min_games_champion', 'min_sessions_worst_record', 'min_sessions_consistent'].forEach(k => {
     if (k in s) { const n = parseInt(s[k], 10); if (!(n >= 1 && n <= 999)) fail(400, 'BAD_SETTING', `Nilai ${k} tidak valid.`); out[k] = n; }
   });
+  // Komponen Performance Index: Ratus, Ribu, Kalah, Dom (minimal satu harus aktif)
+  const PI_KEYS = ['pi_use_s100', 'pi_use_s1000', 'pi_use_loss', 'pi_use_dom'];
+  PI_KEYS.forEach(k => { if (k in s) out[k] = !!s[k]; });
+  if (PI_KEYS.some(k => k in out)) {
+    const merged = { ...db.settings, ...out };
+    if (!(merged.pi_use_s100 || merged.pi_use_s1000 || merged.pi_use_loss || merged.pi_use_dom)) fail(400, 'BAD_SETTING', 'Minimal satu komponen perhitungan harus aktif.');
+  }
   if ('auto_sync_sheets' in s) out.auto_sync_sheets = !!s.auto_sync_sheets;
   if ('sheets_webhook_url' in s) {
     const u = String(s.sheets_webhook_url || '').trim();
@@ -828,8 +835,8 @@ function sheetsPayload() {
       players: db.players, sessions: db.sessions, matches: db.matches, loss_events: db.loss_events, special_events: db.special_events,
       leaderboard: stats.map(p => ({
         player_id: p.player_id, display_name: p.display_name, total_matches: p.total_matches, total_sessions: p.total_sessions,
-        total_s100: p.total_s100, total_s1000: p.total_s1000, total_loss: p.total_loss, s100_rate: p.s100_rate,
-        s1000_rate: p.s1000_rate, loss_rate: p.loss_rate, performance_index: p.performance_index, eligible: p.eligible_champion
+        total_s100: p.total_s100, total_s1000: p.total_s1000, total_dom: p.total_dom, total_loss: p.total_loss, s100_rate: p.s100_rate,
+        s1000_rate: p.s1000_rate, dom_rate: p.dom_rate, loss_rate: p.loss_rate, performance_index: p.performance_index, eligible: p.eligible_champion
       })),
       awards: awards.map(a => ({ title: a.title, winner_name: a.winners.map(w => w.name).join(', ') || '-', value: (a.winners[0] && a.winners[0].value) || '-', criteria: a.desc }))
     }
