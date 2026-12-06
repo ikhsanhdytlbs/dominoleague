@@ -9,6 +9,8 @@ import {
   calculateSeasonAwards, 
   calculateHeadToHead,
   calculateDailyMVP,
+  piFlags,
+  piFormulaText,
   pickMvpDate,
   matchDay,
   groupActivityByLocation,
@@ -420,7 +422,7 @@ class DominoLeagueApp {
 
   // Kode data internal tetap "S100"/"S1000"; yang tampil ke pengguna adalah "Ratus"/"Ribu"
   eventLabel(type) {
-    return type === 'S1000' ? 'Ribu' : type === 'S100' ? 'Ratus' : type;
+    return type === 'S1000' ? 'Ribu' : type === 'S100' ? 'Ratus' : type === 'DOM' ? 'Dom' : type;
   }
 
   // Untuk teks lama yang tersimpan (misal judul penghargaan di arsip)
@@ -1383,7 +1385,8 @@ ${domAxis}
                   <p class="mt-1 text-[13px] font-bold text-domino-black leading-snug break-words">${this.esc(names.join(', '))}</p>
                   <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
                     <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-50 text-domino-red border border-rose-200">${ml.reduce((a, b) => a + Number(b.loss_count), 0)} kalah</span>
-                    ${ms.length > 0 ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-sky-100 text-domino-blue border border-sky-200">${ms.reduce((a, b) => a + Number(b.quantity), 0)} Ratus / Ribu</span>` : ''}
+                    ${ms.some(e => e.event_type !== 'DOM') ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-sky-100 text-domino-blue border border-sky-200">${ms.filter(e => e.event_type !== 'DOM').reduce((a, b) => a + Number(b.quantity), 0)} Ratus / Ribu</span>` : ''}
+                    ${ms.some(e => e.event_type === 'DOM') ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200">${ms.filter(e => e.event_type === 'DOM').reduce((a, b) => a + Number(b.quantity), 0)} Dom</span>` : ''}
                   </div>
                 </div>`;
               }).join('') : '<p class="py-6 text-center text-slate-400 text-xs font-medium">Belum ada pertandingan dicatat.</p>'}
@@ -1407,7 +1410,7 @@ ${domAxis}
                 <tbody class="divide-y divide-amber-50/80 text-slate-700 font-semibold">
                   ${recentMatches.length > 0 ? recentMatches.map(m => {
                     const matchLosses = this.state.loss_events.filter(le => le.match_id === m.match_id);
-                    const matchSpecial = this.state.special_events.filter(se => se.match_id === m.match_id);
+                    const matchSpecial = this.state.special_events.filter(se => se.match_id === m.match_id && se.event_type !== 'DOM');
                     const hasSpecial = matchSpecial.length > 0;
                     const pNames = m.players.map(pId => {
                       const p = this.state.players.find(pl => pl.player_id === pId);
@@ -1637,6 +1640,14 @@ ${domAxis}
               }
             });
 
+            // Rekap Dom (menang) per pemain pada sesi ini
+            const sessionPlayerDom = {};
+            this.state.special_events.forEach(se => {
+              if (se.event_type === 'DOM' && sMatchIds.has(se.match_id)) {
+                sessionPlayerDom[se.player_id] = (sessionPlayerDom[se.player_id] || 0) + (Number(se.quantity) || 0);
+              }
+            });
+
             const isActive = session.status === 'active';
 
             return `
@@ -1699,6 +1710,14 @@ ${domAxis}
                       `;
                     }).join('') : '<span class="text-xs text-amber-800 italic">Belum ada game yang dicatat di sesi ini. Klik tombol merah di atas untuk input skor!</span>'}
                   </div>
+                  ${Object.keys(sessionPlayerDom).length > 0 ? `
+                  <p class="text-[11px] font-black text-emerald-800 uppercase tracking-wider mt-3 mb-2">Rekap Dom (Menang) di Sesi Ini:</p>
+                  <div class="flex flex-wrap gap-2">
+                    ${Object.entries(sessionPlayerDom).sort((a, b) => b[1] - a[1]).map(([pId, count]) => {
+                      const p = this.state.players.find(pl => pl.player_id === pId) || { display_name: pId };
+                      return `<span class="inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-black bg-white text-emerald-700 border border-emerald-300 shadow-sm"><strong class="mr-1.5 text-domino-black">${this.esc(p.display_name)}:</strong> ${count} Dom</span>`;
+                    }).join('')}
+                  </div>` : ''}
                 </div>
 
                 <!-- Daftar Pertandingan di Sesi Ini -->
@@ -1724,7 +1743,8 @@ ${domAxis}
                               <p class="text-[11px] font-bold text-slate-700 truncate max-w-[170px]">${pNames.join(', ')}</p>
                               <p class="text-[10px] text-domino-red font-black mt-0.5">
                                 ${mLoss.reduce((a,b)=>a+Number(b.loss_count),0)} kalah
-                                ${mSpecial.length > 0 ? `• <span class="text-domino-blue">${mSpecial.reduce((a,b)=>a+Number(b.quantity),0)} S-Event</span>` : ''}
+                                ${mSpecial.some(e => e.event_type !== 'DOM') ? `• <span class="text-domino-blue">${mSpecial.filter(e => e.event_type !== 'DOM').reduce((a,b)=>a+Number(b.quantity),0)} Ratus/Ribu</span>` : ''}
+                                ${mSpecial.some(e => e.event_type === 'DOM') ? `• <span class="text-emerald-700">${mSpecial.filter(e => e.event_type === 'DOM').reduce((a,b)=>a+Number(b.quantity),0)} Dom</span>` : ''}
                               </p>
                             </div>
                             ${locked ? '' : `<div class="flex items-center">
@@ -1762,7 +1782,7 @@ ${domAxis}
         this._eventDraft[`loss-${le.player_id}`] = (this._eventDraft[`loss-${le.player_id}`] || 0) + (Number(le.loss_count) || 0);
       });
       this.state.special_events.filter(se => se.match_id === editMatch.match_id).forEach(se => {
-        const key = (se.event_type === 'S1000' ? 's1000-' : 's100-') + se.player_id;
+        const key = (se.event_type === 'S1000' ? 's1000-' : se.event_type === 'DOM' ? 'dom-' : 's100-') + se.player_id;
         this._eventDraft[key] = (this._eventDraft[key] || 0) + (Number(se.quantity) || 0);
       });
     }
@@ -1818,7 +1838,7 @@ ${domAxis}
             <!-- Detail Kekalahan & Ratus/Ribu per Pemain -->
             <div class="mb-6">
               <label class="block text-xs font-black text-amber-950 uppercase tracking-wider mb-2">
-                Catat Kekalahan & Kejadian Ratus / Ribu
+                Catat Kalah, Dom (Menang), Ratus & Ribu
               </label>
               <div class="space-y-3" id="match-events-container"></div>
             </div>
@@ -1928,6 +1948,16 @@ ${domAxis}
               <button type="button" onclick="app.adjustCounter('s1000-${pId}', 1)" class="w-9 h-9 sm:w-7 sm:h-7 active:bg-sky-200 hover:bg-sky-200 text-domino-blue font-black text-base sm:text-xs">+</button>
             </div>
           </div>
+
+          <!-- Input Dom (menang) -->
+          <div class="flex items-center gap-2">
+            <label class="text-[11px] text-emerald-700 font-black" title="Dom (menang: kartu habis lebih dulu)">Dom:</label>
+            <div class="flex items-center bg-emerald-50 rounded-xl border border-emerald-300 overflow-hidden">
+              <button type="button" onclick="app.adjustCounter('dom-${pId}', -1)" class="w-9 h-9 sm:w-7 sm:h-7 active:bg-emerald-200 hover:bg-emerald-200 text-emerald-800 font-black text-base sm:text-xs">-</button>
+              <input type="number" id="dom-${pId}" value="${this._eventDraft['dom-' + pId] || 0}" min="0" class="w-8 h-7 bg-transparent text-center text-xs font-black text-emerald-800 focus:outline-none">
+              <button type="button" onclick="app.adjustCounter('dom-${pId}', 1)" class="w-9 h-9 sm:w-7 sm:h-7 active:bg-emerald-200 hover:bg-emerald-200 text-emerald-800 font-black text-base sm:text-xs">+</button>
+            </div>
+          </div>
         </div>
       `;
     }).join('');
@@ -1967,11 +1997,11 @@ ${domAxis}
       return null;
     }
     const n = id => Math.max(0, parseInt(document.getElementById(id)?.value || '0', 10) || 0);
-    const losses = {}, ratus = {}, ribu = {};
-    players.forEach(p => { losses[p] = n(`loss-${p}`); ratus[p] = n(`s100-${p}`); ribu[p] = n(`s1000-${p}`); });
+    const losses = {}, ratus = {}, ribu = {}, dom = {};
+    players.forEach(p => { losses[p] = n(`loss-${p}`); ratus[p] = n(`s100-${p}`); ribu[p] = n(`s1000-${p}`); dom[p] = n(`dom-${p}`); });
     return {
       session_id: sessionId || document.getElementById('match-session-id')?.value,
-      players, notes: document.getElementById('match-notes')?.value || '', losses, ratus, ribu
+      players, notes: document.getElementById('match-notes')?.value || '', losses, ratus, ribu, dom
     };
   }
 
@@ -2204,7 +2234,7 @@ ${domAxis}
     const days = this.state.matches.filter(m => m.season_id === sid).map(m => matchDay(m, this.state.sessions));
     const date = pickMvpDate(days, this.state.today || '');
     const res = date
-      ? calculateDailyMVP(sid, date, this.state.players, this.state.matches, this.state.sessions, this.state.loss_events, this.state.special_events, 3)
+      ? calculateDailyMVP(sid, date, this.state.players, this.state.matches, this.state.sessions, this.state.loss_events, this.state.special_events, 3, this.state.settings)
       : null;
     const mvp = res && res.mvp;
 
@@ -2396,6 +2426,7 @@ ${domAxis}
         <div>
           <h3 class="text-xl font-black text-domino-black tracking-tight">Statistik Akumulatif & Rasio Pemain</h3>
           <p class="text-xs text-amber-800 font-medium mt-0.5">Statistik absolut dan rasio per 100 game ditampilkan berdampingan.</p>
+          <p class="text-[11px] text-amber-900 font-bold mt-1.5">${this.esc(piFormulaText(this.state.settings))}</p>
         </div>
         <button onclick="app.exportToExcel()" class="px-4 py-2 bg-white border border-amber-300 hover:bg-amber-50 text-amber-950 text-xs font-black rounded-2xl shadow-sm transition flex items-center gap-1.5">
           <span>📥</span> Unduh Format Excel
@@ -2415,16 +2446,18 @@ ${domAxis}
                 <div class="font-black ${p.eligible_champion ? 'text-domino-red text-xl' : 'text-slate-400 text-xl'}">${p.eligible_champion ? p.performance_index : '-'}</div>
               </div>
             </div>
-            <div class="mt-3 grid grid-cols-5 gap-1.5 text-center">
+            <div class="mt-3 grid grid-cols-6 gap-1.5 text-center">
               <div class="rounded-xl bg-amber-50 py-1.5"><div class="font-mono font-black text-domino-black">${p.total_matches}</div><div class="text-[9px] font-bold uppercase text-amber-800/80">Main</div></div>
               <div class="rounded-xl bg-amber-50 py-1.5"><div class="font-mono font-black text-domino-black">${p.total_sessions}</div><div class="text-[9px] font-bold uppercase text-amber-800/80">Sesi</div></div>
               <div class="rounded-xl bg-amber-50 py-1.5"><div class="font-mono font-black text-amber-700">${p.total_s100}</div><div class="text-[9px] font-bold uppercase text-amber-800/80">Ratus</div></div>
               <div class="rounded-xl bg-sky-50 py-1.5"><div class="font-mono font-black text-domino-blue">${p.total_s1000}</div><div class="text-[9px] font-bold uppercase text-sky-800/80">Ribu</div></div>
+              <div class="rounded-xl bg-emerald-50 py-1.5"><div class="font-mono font-black text-emerald-700">${p.total_dom}</div><div class="text-[9px] font-bold uppercase text-emerald-800/80">Dom</div></div>
               <div class="rounded-xl bg-rose-50 py-1.5"><div class="font-mono font-black text-domino-red">${p.total_loss}</div><div class="text-[9px] font-bold uppercase text-rose-800/80">Kalah</div></div>
             </div>
             <div class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
               <div class="flex justify-between"><span class="text-slate-500 font-semibold">Ratus Rate</span><span class="font-mono font-black text-amber-800">${p.s100_rate}%</span></div>
               <div class="flex justify-between"><span class="text-slate-500 font-semibold">Ribu Rate</span><span class="font-mono font-black text-domino-blue">${p.s1000_rate}%</span></div>
+              <div class="flex justify-between"><span class="text-slate-500 font-semibold">Dom Rate</span><span class="font-mono font-black text-emerald-700">${p.dom_rate}%</span></div>
               <div class="flex justify-between"><span class="text-slate-500 font-semibold">Loss Rate</span><span class="font-mono font-black text-domino-red">${p.loss_rate}%</span></div>
               <div class="flex justify-between"><span class="text-slate-500 font-semibold">Partisipasi</span><span class="font-mono font-black text-domino-black">${p.participation_rate}%</span></div>
               <div class="flex justify-between col-span-2"><span class="text-slate-500 font-semibold">Worst Record</span><span class="font-mono font-black text-domino-red">${p.worst_record.count} <span class="text-amber-800 font-semibold">/ sesi</span></span></div>
@@ -2438,10 +2471,10 @@ ${domAxis}
             <thead>
               <tr class="bg-amber-50/80 border-b border-amber-200 text-amber-900 text-[10px] uppercase font-black tracking-wider">
                 <th rowspan="2" class="py-3 px-3.5 border-r border-amber-200">Pemain</th>
-                <th colspan="5" class="py-2 px-3 text-center bg-domino-yellowLight border-r border-amber-200 text-amber-950 font-black">
+                <th colspan="6" class="py-2 px-3 text-center bg-domino-yellowLight border-r border-amber-200 text-amber-950 font-black">
                   Statistik Akumulatif
                 </th>
-                <th colspan="4" class="py-2 px-3 text-center bg-sky-50 border-r border-sky-200 text-domino-blue font-black">
+                <th colspan="5" class="py-2 px-3 text-center bg-sky-50 border-r border-sky-200 text-domino-blue font-black">
                   Statistik Rasio (per 100 Game)
                 </th>
                 <th colspan="2" class="py-2 px-3 text-center bg-rose-50 text-domino-red font-black">
@@ -2453,10 +2486,12 @@ ${domAxis}
                 <th class="py-2 px-2.5 text-center">Sesi</th>
                 <th class="py-2 px-2.5 text-center text-amber-700">Ratus</th>
                 <th class="py-2 px-2.5 text-center text-domino-blue">Ribu</th>
+                <th class="py-2 px-2.5 text-center text-emerald-700">Dom</th>
                 <th class="py-2 px-2.5 text-center text-domino-red border-r border-amber-200">Kalah</th>
                 
                 <th class="py-2 px-2.5 text-center text-amber-700">Ratus Rate</th>
                 <th class="py-2 px-2.5 text-center text-domino-blue">Ribu Rate</th>
+                <th class="py-2 px-2.5 text-center text-emerald-700">Dom Rate</th>
                 <th class="py-2 px-2.5 text-center text-domino-red">Loss Rate</th>
                 <th class="py-2 px-2.5 text-center border-r border-sky-200">Partisipasi</th>
 
@@ -2476,10 +2511,12 @@ ${domAxis}
                   <td class="py-3 px-2.5 text-center font-mono">${p.total_sessions}</td>
                   <td class="py-3 px-2.5 text-center font-mono text-amber-700 font-bold">${p.total_s100}</td>
                   <td class="py-3 px-2.5 text-center font-mono text-domino-blue font-bold">${p.total_s1000}</td>
+                  <td class="py-3 px-2.5 text-center font-mono text-emerald-700 font-bold">${p.total_dom}</td>
                   <td class="py-3 px-2.5 text-center font-mono text-domino-red font-bold border-r border-amber-200">${p.total_loss}</td>
 
                   <td class="py-3 px-2.5 text-center font-mono font-black text-amber-800">${p.s100_rate}%</td>
                   <td class="py-3 px-2.5 text-center font-mono font-black text-domino-blue">${p.s1000_rate}%</td>
+                  <td class="py-3 px-2.5 text-center font-mono font-black text-emerald-700">${p.dom_rate}%</td>
                   <td class="py-3 px-2.5 text-center font-mono font-black text-domino-red">${p.loss_rate}%</td>
                   <td class="py-3 px-2.5 text-center font-mono border-r border-sky-200">${p.participation_rate}%</td>
 
@@ -2997,6 +3034,39 @@ ${domAxis}
         </div>
 
         <div class="bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border">
+          <h4 class="font-black text-domino-black text-base mb-1">Komponen Perhitungan Indeks Performa (PI)</h4>
+          <p class="text-xs text-amber-800 font-medium mb-4">Pilih apa saja yang ikut dihitung. Rumus PI menyesuaikan otomatis: rata-rata persentil komponen yang aktif.</p>
+          ${(() => {
+            const f = piFlags(this.state.settings);
+            const rows = [
+              ['pi-use-s100', 's100', 'Ratus', 'Ratus Rate tinggi menaikkan PI.'],
+              ['pi-use-s1000', 's1000', 'Ribu', 'Ribu Rate tinggi menaikkan PI.'],
+              ['pi-use-loss', 'loss', 'Kalah', 'Loss Rate rendah menaikkan PI (dibalik: 100 − persentil).'],
+              ['pi-use-dom', 'dom', 'Dom (Menang)', 'Dom Rate tinggi menaikkan PI. Dicatat per game di Input Skor.']
+            ];
+            return `<div class="space-y-2.5">${rows.map(([id, key, label, hint]) => `
+              <label class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-amber-50/60 border border-amber-100 cursor-pointer">
+                <div class="min-w-0">
+                  <p class="font-black text-sm text-domino-black">${label}</p>
+                  <p class="text-[11px] text-amber-800">${hint}</p>
+                </div>
+                <span class="relative inline-flex items-center shrink-0">
+                  <input type="checkbox" id="${id}" ${f[key] ? 'checked' : ''} onchange="app.onPiToggle(this)" class="sr-only peer">
+                  <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-domino-red"></div>
+                </span>
+              </label>`).join('')}</div>`;
+          })()}
+          <div class="mt-4 p-3.5 rounded-2xl bg-domino-yellowLight border border-amber-200">
+            <p class="text-[11px] font-black text-amber-900 uppercase tracking-wider mb-1">Rumus yang berlaku</p>
+            <p id="pi-formula-preview" class="text-sm font-black text-domino-black break-words">${this.esc(piFormulaText(this.state.settings))}</p>
+          </div>
+          <p class="text-[11px] text-amber-800 mt-3">Berlaku untuk PI, peringkat, Domino Champion, MVP Hari Ini, dan Most Consistent pada tab Dashboard dan Statistik. Arsip Season memakai hasil yang tersimpan saat finalisasi. Minimal satu komponen harus aktif.</p>
+          <button onclick="app.savePiComponents()" class="mt-4 px-4 py-2 bg-domino-black text-white font-black text-xs rounded-xl shadow-pill">
+            Simpan Komponen PI
+          </button>
+        </div>
+
+        <div class="bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border">
           <h4 class="font-black text-domino-black text-base mb-4">Pengaturan Ambang Batas Minimal</h4>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
@@ -3087,6 +3157,33 @@ ${domAxis}
         this.render();
       }
     });
+  }
+
+  // Membaca saklar komponen PI dari layar
+  readPiToggles() {
+    const on = id => !!document.getElementById(id)?.checked;
+    return { pi_use_s100: on('pi-use-s100'), pi_use_s1000: on('pi-use-s1000'), pi_use_loss: on('pi-use-loss'), pi_use_dom: on('pi-use-dom') };
+  }
+
+  onPiToggle(el) {
+    const t = this.readPiToggles();
+    if (!t.pi_use_s100 && !t.pi_use_s1000 && !t.pi_use_loss && !t.pi_use_dom) {
+      if (el) el.checked = true;
+      this.notify('Peringatan: Minimal satu komponen harus aktif.');
+      return;
+    }
+    const box = document.getElementById('pi-formula-preview');
+    if (box) box.textContent = piFormulaText(this.readPiToggles());
+  }
+
+  async savePiComponents() {
+    const settings = this.readPiToggles();
+    const ok = await this.askFinal('Ubah komponen perhitungan', 'Rumus PI akan menjadi: ' + piFormulaText(settings) + '. Ini langsung mengubah PI, peringkat, Domino Champion, MVP Hari Ini, dan Most Consistent pada Dashboard dan Statistik. Arsip Season tidak berubah.');
+    if (!ok) return;
+    const res = await this.cmd('update_settings', { settings }, { confirm: 'FINAL' });
+    if (!res.ok) { this.showError(res); return; }
+    this.notify('✅ Komponen perhitungan diperbarui\n' + piFormulaText(this.state.settings));
+    this.render();
   }
 
   async saveThresholds() {
@@ -3261,9 +3358,9 @@ ${domAxis}
     let csv = row([`=== DOMINO LEAGUE - ${seasonName} ===`]) + '\n';
 
     csv += row(['=== 01 DASHBOARD LEADERBOARD ===']);
-    csv += row(['Peringkat', 'Player ID', 'Nama Pemain', 'Total Main', 'Total Sesi', 'Total Ratus', 'Total Ribu', 'Total Kalah', 'Ratus Rate %', 'Ribu Rate %', 'Loss Rate %', 'Performance Index']);
+    csv += row(['Peringkat', 'Player ID', 'Nama Pemain', 'Total Main', 'Total Sesi', 'Total Ratus', 'Total Ribu', 'Total Dom', 'Total Kalah', 'Ratus Rate %', 'Ribu Rate %', 'Dom Rate %', 'Loss Rate %', 'Performance Index']);
     calc.stats.forEach((p, i) => {
-      csv += row([i + 1, p.player_id, p.display_name, p.total_matches, p.total_sessions, p.total_s100, p.total_s1000, p.total_loss, p.s100_rate, p.s1000_rate, p.loss_rate, p.eligible_champion ? p.performance_index : 'Belum memenuhi syarat']);
+      csv += row([i + 1, p.player_id, p.display_name, p.total_matches, p.total_sessions, p.total_s100, p.total_s1000, p.total_dom, p.total_loss, p.s100_rate, p.s1000_rate, p.dom_rate, p.loss_rate, p.eligible_champion ? p.performance_index : 'Belum memenuhi syarat']);
     });
 
     csv += '\n' + row(['=== 02 DATA PEMAIN ===']);
@@ -3288,7 +3385,7 @@ ${domAxis}
       csv += row([l.loss_id, l.match_id, nameOf(l.player_id), l.loss_count]);
     });
 
-    csv += '\n' + row(['=== 06 DETAIL KEJADIAN (Ratus / Ribu) ===']);
+    csv += '\n' + row(['=== 06 DETAIL KEJADIAN (Ratus / Ribu / Dom) ===']);
     csv += row(['Event ID', 'Match ID', 'Pemain', 'Jenis', 'Jumlah']);
     this.state.special_events.filter(e => matchIds.has(e.match_id)).forEach(e => {
       csv += row([e.event_id, e.match_id, nameOf(e.player_id), this.eventLabel(e.event_type), e.quantity]);

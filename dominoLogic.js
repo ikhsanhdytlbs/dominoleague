@@ -23,8 +23,52 @@ export const DEFAULT_SETTINGS = {
   league_name: "Domino League Indonesia",
   organizer_name: "Komite Domino League",
   auto_sync_sheets: false,
-  sheets_webhook_url: ""
+  sheets_webhook_url: "",
+  // Komponen yang masuk ke Performance Index (PI). Dom (menang) baru dihitung bila dinyalakan.
+  pi_use_s100: true,
+  pi_use_s1000: true,
+  pi_use_loss: true,
+  pi_use_dom: false
 };
+
+/**
+ * Komponen PI yang aktif menurut pengaturan. Minimal satu komponen selalu aktif
+ * (bila semua mati, dipakai bawaan Ratus + Ribu + Kalah).
+ */
+export function piFlags(settings) {
+  const st = settings || {};
+  const f = {
+    s100: st.pi_use_s100 !== false,
+    s1000: st.pi_use_s1000 !== false,
+    loss: st.pi_use_loss !== false,
+    dom: st.pi_use_dom === true
+  };
+  if (!f.s100 && !f.s1000 && !f.loss && !f.dom) { f.s100 = true; f.s1000 = true; f.loss = true; }
+  return f;
+}
+
+/** Rumus PI dalam kalimat, otomatis menyesuaikan komponen yang aktif. */
+export function piFormulaText(settings) {
+  const f = piFlags(settings);
+  const parts = [];
+  if (f.s100) parts.push('Persentil Ratus');
+  if (f.s1000) parts.push('Persentil Ribu');
+  if (f.loss) parts.push('(100 − Persentil Kalah)');
+  if (f.dom) parts.push('Persentil Dom');
+  const n = parts.length;
+  return n === 1 ? `PI = ${parts[0]}` : `PI = (${parts.join(' + ')}) ÷ ${n}`;
+}
+
+/** PI dari persentil: rata-rata komponen aktif. Kalah dibalik (makin sedikit makin baik). */
+export function computePI(pct, settings) {
+  const f = piFlags(settings);
+  const vals = [];
+  if (f.s100) vals.push(pct.s100);
+  if (f.s1000) vals.push(pct.s1000);
+  if (f.loss) vals.push(100 - pct.loss);
+  if (f.dom) vals.push(pct.dom);
+  return vals.reduce((a, b) => a + b, 0) / vals.length;
+}
 
 /**
  * Menghitung persentil dengan metode average rank
@@ -86,9 +130,14 @@ export function calculateSeasonStats(seasonId, players, matches, lossEvents, spe
     const totalS1000 = pS1000.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
     
     // Rasio (per 100 game)
+    // Total Dom (menang) di season ini
+    const pDom = specialEvents.filter(se => se.player_id === p.player_id && se.event_type === "DOM" && matchIds.has(se.match_id));
+    const totalDom = pDom.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+
     const s100Rate = totalMatches > 0 ? (totalS100 / totalMatches) * 100 : 0;
     const s1000Rate = totalMatches > 0 ? (totalS1000 / totalMatches) * 100 : 0;
     const lossRate = totalMatches > 0 ? (totalLoss / totalMatches) * 100 : 0;
+    const domRate = totalMatches > 0 ? (totalDom / totalMatches) * 100 : 0;
     const participationRate = totalSeasonMatches > 0 ? (totalMatches / totalSeasonMatches) * 100 : 0;
     
     // Worst Record per sesi di season ini
@@ -130,6 +179,8 @@ export function calculateSeasonStats(seasonId, players, matches, lossEvents, spe
       total_loss: totalLoss,
       total_s100: totalS100,
       total_s1000: totalS1000,
+      total_dom: totalDom,
+      dom_rate: Number(domRate.toFixed(2)),
       s100_rate: Number(s100Rate.toFixed(2)),
       s1000_rate: Number(s1000Rate.toFixed(2)),
       loss_rate: Number(lossRate.toFixed(2)),
@@ -142,7 +193,8 @@ export function calculateSeasonStats(seasonId, players, matches, lossEvents, spe
       performance_index: 0,
       percentile_s100: 0,
       percentile_s1000: 0,
-      percentile_loss: 0
+      percentile_loss: 0,
+      percentile_dom: 0
     };
   });
   
@@ -153,18 +205,22 @@ export function calculateSeasonStats(seasonId, players, matches, lossEvents, spe
     const s100Rates = eligiblePlayers.map(p => p.s100_rate);
     const s1000Rates = eligiblePlayers.map(p => p.s1000_rate);
     const lossRates = eligiblePlayers.map(p => p.loss_rate);
+    const domRates = eligiblePlayers.map(p => p.dom_rate);
     
     const pctS100 = calculatePercentiles(s100Rates);
     const pctS1000 = calculatePercentiles(s1000Rates);
     const pctLoss = calculatePercentiles(lossRates);
+    const pctDom = calculatePercentiles(domRates);
     
     eligiblePlayers.forEach((p, idx) => {
       p.percentile_s100 = Number(pctS100[idx].toFixed(2));
       p.percentile_s1000 = Number(pctS1000[idx].toFixed(2));
       p.percentile_loss = Number(pctLoss[idx].toFixed(2));
+      p.percentile_dom = Number(pctDom[idx].toFixed(2));
       
-      // Rumus: (Percentile_Ratus + Percentile_Ribu + (100 - Percentile_Loss)) / 3
-      const perfIndex = (p.percentile_s100 + p.percentile_s1000 + (100 - p.percentile_loss)) / 3;
+      // Rumus bawaan: (Persentil Ratus + Persentil Ribu + (100 - Persentil Kalah)) / 3.
+      // Komponen yang dihitung (termasuk Dom) mengikuti pengaturan; lihat computePI.
+      const perfIndex = computePI({ s100: p.percentile_s100, s1000: p.percentile_s1000, loss: p.percentile_loss, dom: p.percentile_dom }, settings);
       p.performance_index = Number(perfIndex.toFixed(2));
     });
   } else if (eligiblePlayers.length === 1) {
@@ -207,12 +263,19 @@ export function calculateConsistency(playerStats, seasonMatches, lossEvents, spe
         .filter(se => se.player_id === player.player_id && se.event_type === "S1000" && sesMatchIds.has(se.match_id))
         .reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
       
+      const sesDom = specialEvents
+        .filter(se => se.player_id === player.player_id && se.event_type === "DOM" && sesMatchIds.has(se.match_id))
+        .reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+      
       const sRate = (sesS100 / sesMatches.length) * 100;
       const mRate = (sesS1000 / sesMatches.length) * 100;
       const lRate = (sesLoss / sesMatches.length) * 100;
       
-      // Indeks performa sesi sederhana = sRate + (2 * mRate) - lRate
-      sessionIndexes.push(sRate + 2 * mRate - lRate);
+      // Indeks performa sesi sederhana = sRate + (2 * mRate) - lRate (+ dRate bila Dom dihitung).
+      // Hanya komponen yang aktif di pengaturan yang ikut.
+      const f = piFlags(settings);
+      const dRate = (sesDom / sesMatches.length) * 100;
+      sessionIndexes.push((f.s100 ? sRate : 0) + (f.s1000 ? 2 * mRate : 0) - (f.loss ? lRate : 0) + (f.dom ? dRate : 0));
     });
     
     if (sessionIndexes.length >= 2) {
@@ -562,12 +625,12 @@ export function pickMvpDate(days, today) {
 }
 
 /**
- * MVP satu hari: Performance Index liga (persentil Ratus, Ribu, dan kalah) yang dihitung
+ * MVP satu hari: Performance Index liga (persentil komponen yang aktif di pengaturan: Ratus, Ribu, kalah, Dom) yang dihitung
  * hanya dari game pada hari itu. Pemain harus memainkan minimal `minGames` game hari itu
  * (atau, bila tak ada yang sebanyak itu, sebanyak game terbanyak yang dimainkan siapa pun).
  * Seri: kalah lebih sedikit, lalu Ratus+Ribu lebih banyak, lalu game lebih banyak, lalu nama.
  */
-export function calculateDailyMVP(seasonId, date, players, matches, sessions, lossEvents, specialEvents, minGames = 3) {
+export function calculateDailyMVP(seasonId, date, players, matches, sessions, lossEvents, specialEvents, minGames = 3, settings = DEFAULT_SETTINGS) {
   const dayMatches = matches.filter(m => m.season_id === seasonId && matchDay(m, sessions) === date);
   const result = { date, totalGames: dayMatches.length, threshold: 0, comparable: false, ranking: [], mvp: null };
   if (!dayMatches.length) return result;
@@ -582,8 +645,10 @@ export function calculateDailyMVP(seasonId, date, players, matches, sessions, lo
     const loss = sum(lossEvents, () => true, 'loss_count');
     const ratus = sum(specialEvents, e => e.event_type === 'S100', 'quantity');
     const ribu = sum(specialEvents, e => e.event_type === 'S1000', 'quantity');
+    const dom = sum(specialEvents, e => e.event_type === 'DOM', 'quantity');
     return {
-      player_id: p.player_id, display_name: p.display_name, games, loss, ratus, ribu,
+      player_id: p.player_id, display_name: p.display_name, games, loss, ratus, ribu, dom,
+      dom_rate: games ? (dom / games) * 100 : 0,
       ratus_rate: games ? (ratus / games) * 100 : 0,
       ribu_rate: games ? (ribu / games) * 100 : 0,
       loss_rate: games ? (loss / games) * 100 : 0,
@@ -600,8 +665,9 @@ export function calculateDailyMVP(seasonId, date, players, matches, sessions, lo
     const pR = calculatePercentiles(qualified.map(s => s.ratus_rate));
     const pB = calculatePercentiles(qualified.map(s => s.ribu_rate));
     const pL = calculatePercentiles(qualified.map(s => s.loss_rate));
+    const pD = calculatePercentiles(qualified.map(s => s.dom_rate));
     qualified.forEach((s, i) => {
-      s.performance_index = Number(((pR[i] + pB[i] + (100 - pL[i])) / 3).toFixed(2));
+      s.performance_index = Number(computePI({ s100: pR[i], s1000: pB[i], loss: pL[i], dom: pD[i] }, settings).toFixed(2));
     });
     result.comparable = true;
   } else if (qualified.length === 1) {

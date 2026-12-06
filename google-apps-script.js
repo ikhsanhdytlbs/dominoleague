@@ -69,7 +69,7 @@ function initializeSheets(ss) {
   var requiredSheets = [
     {
       name: "01_Dashboard_Leaderboard",
-      headers: ["Rank", "Player ID", "Nama Pemain", "Total Main", "Total Sesi", "Total Ratus", "Total Ribu", "Total Kalah", "Ratus Rate", "Ribu Rate", "Loss Rate", "Performance Index", "Status Syarat"]
+      headers: ["Rank", "Player ID", "Nama Pemain", "Total Main", "Total Sesi", "Total Ratus", "Total Ribu", "Total Dom", "Total Kalah", "Ratus Rate", "Ribu Rate", "Dom Rate", "Loss Rate", "Performance Index", "Status Syarat"]
     },
     {
       name: "02_Data_Pemain",
@@ -220,9 +220,11 @@ function syncAllData(ss, data) {
         row.total_sessions,
         row.total_s100,
         row.total_s1000,
+        row.total_dom || 0,
         row.total_loss,
         row.s100_rate,
         row.s1000_rate,
+        row.dom_rate || 0,
         row.loss_rate,
         row.performance_index,
         row.eligible ? "MEMENUHI" : "DI BAWAH AMBANG"
@@ -249,7 +251,7 @@ function syncAllData(ss, data) {
 }
 
 function eventLabel(type) {
-  return type === "S1000" ? "Ribu" : (type === "S100" ? "Ratus" : type);
+  return type === "S1000" ? "Ribu" : (type === "S100" ? "Ratus" : (type === "DOM" ? "Dom" : type));
 }
 
 function clearSheetData(sheet) {

@@ -91,16 +91,17 @@ Pembaruan tampilan di klien: polling `GET state?rev=...` tiap 4 detik (server se
 
 Pencatatan:
 
-- Satu game = tepat 4 pemain berbeda. Untuk tiap pemain bisa dicatat jumlah kalah, Ratus, dan Ribu pada game itu.
+- Satu game = tepat 4 pemain berbeda. Untuk tiap pemain bisa dicatat jumlah kalah, Ratus, Ribu, dan **Dom** (menang) pada game itu. Dom disimpan sebagai `special_events` dengan `event_type: "DOM"` (Ratus `S100`, Ribu `S1000`); kode yang menghitung Ratus/Ribu harus menyaring jenisnya dan tidak boleh menjumlah semua `special_events`. Payload game memakai `dom: { id_pemain: jumlah }` di samping `ratus` dan `ribu`.
 - Sesi nongkrong punya: ID (`SESxxx`), tanggal, label, lokasi (opsional), catatan, dan status `active` atau `closed`. Game hanya bisa ditambah ke sesi aktif.
 - Season: satu season aktif pada satu waktu. Finalisasi mengunci season dan menyimpan snapshot hasil (juara, 8 penghargaan). Season terkunci tidak bisa ditambah, diubah, atau dihapus isinya. Bisa dibuka kembali (snapshot dihapus). Season baru memakai pemain yang sama dengan statistik mulai dari nol.
 
 Statistik per pemain pada satu season:
 
 - Total game, total sesi, total kalah, total Ratus, total Ribu, dan rasio per 100 game: Ratus Rate, Ribu Rate, Loss Rate.
-- **Performance Index (PI)** = (Persentil Ratus + Persentil Ribu + (100 − Persentil Loss)) / 3. Persentil dihitung di antara pemain yang memenuhi syarat (minimal `min_games_champion` = 10 game). Bila hanya satu pemain memenuhi syarat, PI bernilai 50 tanpa pembanding; dashboard menampilkan "—" untuk kasus itu. Bila belum ada yang memenuhi syarat, PI bernilai 0 dan dashboard menjelaskan progresnya (misalnya "baru 4 dari 10 game").
+- **Performance Index (PI)** = rata-rata persentil komponen yang **aktif**. Bawaan: (Persentil Ratus + Persentil Ribu + (100 − Persentil Kalah)) / 3. Pemilik bisa menghidupkan atau mematikan empat komponen di Pengaturan (kartu "Komponen Perhitungan Indeks Performa"): Ratus (`pi_use_s100`), Ribu (`pi_use_s1000`), Kalah (`pi_use_loss`), dan Dom (`pi_use_dom`, bawaan mati agar data lama tidak berubah). Rumus menyesuaikan otomatis (`piFormulaText`, `piFlags`, `computePI` di `dominoLogic.js`): Dom ikut sebagai persentil Dom (makin banyak menang makin baik), jumlah pembagi mengikuti jumlah komponen aktif, dan minimal satu komponen harus aktif (server menolak dengan `BAD_SETTING`). Mengubahnya cukup ketik FINAL (bukan kata sandi paksa) dan tercatat di Riwayat. Persentil dihitung di antara pemain yang memenuhi syarat (minimal `min_games_champion` = 10 game). Bila hanya satu pemain memenuhi syarat, PI bernilai 50 tanpa pembanding; dashboard menampilkan "—" untuk kasus itu. Bila belum ada yang memenuhi syarat, PI bernilai 0 dan dashboard menjelaskan progresnya (misalnya "baru 4 dari 10 game"). Pengaturan ini juga dipakai MVP Hari Ini dan indeks sesi untuk Most Consistent (sRate + 2 × mRate − lRate, ditambah dRate bila Dom aktif; komponen yang dimatikan tidak ikut). Arsip Season memakai hasil yang tersimpan saat finalisasi, jadi tidak berubah.
+- Statistik per pemain juga mencakup `total_dom` dan `dom_rate` (per 100 game). Rekap Dom per sesi tampil di kartu sesi; Dom ikut di Statistik, ekspor Excel/CSV, dan sinkron Google Sheets (kolom "Total Dom" dan "Dom Rate" di sheet leaderboard; pemilik perlu menempel skrip Apps Script terbaru).
 
-Pengaturan bawaan (`DEFAULT_SETTINGS`): `min_games_champion` 10, `min_games_rates` 10, `min_sessions_worst_record` 3, `min_games_consistent` 10, `min_sessions_consistent` 3, `auto_sync_sheets` false, `sheets_webhook_url` kosong. Yang bisa diubah dari layar: tiga ambang batas (champion, worst record, consistent sessions), webhook, auto-sync.
+Pengaturan bawaan (`DEFAULT_SETTINGS`): `pi_use_s100`/`pi_use_s1000`/`pi_use_loss` true, `pi_use_dom` false, `min_games_champion` 10, `min_games_rates` 10, `min_sessions_worst_record` 3, `min_games_consistent` 10, `min_sessions_consistent` 3, `auto_sync_sheets` false, `sheets_webhook_url` kosong. Yang bisa diubah dari layar: tiga ambang batas (champion, worst record, consistent sessions), webhook, auto-sync.
 
 8 penghargaan season (kriteria sesuai kode `calculateSeasonAwards`):
 
@@ -148,6 +149,7 @@ Siapa boleh apa:
 | Reset PIN, unduh cadangan JSON | Kata sandi paksa dan alasan |
 | Lihat daftar dan pulihkan Cadangan Otomatis Server (40 salinan) | Kata sandi paksa; memulihkan juga wajib ketik FINAL; PIN semua pemain kembali ke bawaan; tercatat PAKSA |
 | Hapus pemain tanpa riwayat | Ketik "FINAL" |
+| Ubah komponen perhitungan PI (Ratus, Ribu, Kalah, Dom) | Ketik "FINAL" |
 | Pengaturan sinkronisasi Google Sheets: saklar Auto-Sync, simpan URL webhook, Uji Koneksi, Sinkronkan Seluruh Data | Kata sandi paksa saja (tanpa alasan, tanpa FINAL); tercatat PAKSA di Riwayat untuk perubahan pengaturan |
 | Finalisasi, buka kunci season, reset ke data asli, muat demo, impor data lama, ubah ambang batas minimal | Ketik "FINAL" (kalimat di kotak: Jika Anda yakin dengan perubahan, ketik "FINAL" di box bawah ini) |
 
@@ -273,8 +275,8 @@ node scripts/smoke-test.mjs https://<REF>.supabase.co/functions/v1/api --origin 
 
 Perintah: `npm test` menjalankan semua suite pada dua target: `node` (server Node) dan `edge` (Edge Function dengan Supabase tiruan). Jumlah pemeriksaan pada uji terakhir (semua lulus):
 
-- Target node: `mvp` 18, `server` 77, `admin` 28, `sessions` 27, `initial-data` 5, `client-login` 46, `client-features` 88, `dashboard` 53, `modals` 93.
-- Target edge: `server` 74 (tiga uji khusus file statis dilewati), `admin` 28, `sessions` 27, `initial-data` 5, `client-login` 46, `client-features` 88, `dashboard` 53, `modals` 93, `keys` 15 (kunci Supabase format baru dan lama).
+- Target node: `mvp` 32, `server` 77, `admin` 37, `sessions` 27, `initial-data` 5, `client-login` 46, `client-features` 97, `dashboard` 53, `modals` 93.
+- Target edge: `server` 74 (tiga uji khusus file statis dilewati), `admin` 37, `sessions` 27, `initial-data` 5, `client-login` 46, `client-features` 97, `dashboard` 53, `modals` 93, `keys` 15 (kunci Supabase format baru dan lama).
 - Uji browser sungguhan di Chromium (`bash test/e2e-browser.sh`, butuh Python dan Playwright): 38 lulus pada skenario normal (tampilan dan API di dua alamat berbeda, dua "HP" saling melihat perubahan, pengesahan lintas perangkat, menu samping, pop-up, dashboard tanpa NaN) dan 3 lulus pada skenario CORS salah (browser memblokir dengan pesan jelas).
 - Uji asap terhadap deployment asli: 18 lulus.
 
