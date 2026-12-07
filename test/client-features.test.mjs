@@ -226,7 +226,7 @@ app.askFinal = askedBefore2; app.closeModal();
   t('formulir game mengirim Dom per pemain', f && f.dom.PL01 === 2 && f.dom.PL03 === 1 && f.dom.PL02 === 0 && f.dom.PL04 === 0, f && f.dom);
   ['match-player-1', 'match-player-2', 'match-player-3', 'match-player-4', 'dom-PL01', 'dom-PL03'].forEach(k => delete inputs[k]);
   const srcApp = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
-  t('Input Skor punya kolom Dom di tiap pemain', srcApp.includes('id="dom-${pId}"') && srcApp.includes("app.adjustCounter('dom-${pId}'"));
+  t('Input Skor punya kolom Dom di tiap pemain', srcApp.includes("ctr('dom', 'Dom (menang)'") && srcApp.includes("app.adjustCounter('${kind}-${pId}', 1)") && srcApp.includes('id="${kind}-${pId}"'));
   t('rekap sesi dan statistik menampilkan Dom', srcApp.includes('Rekap Dom (Menang) di Sesi Ini') && srcApp.includes('Dom Rate') && srcApp.includes('total_dom'));
 
   app.state.current_tab = 'settings'; app.renderSettings();
@@ -248,6 +248,21 @@ app.askFinal = askedBefore2; app.closeModal();
   setChecked(true, true, true, false); await app.savePiComponents(); app.askFinal = askedB;
   t('Dom dimatikan lagi lewat layar', app.state.settings.pi_use_dom === false);
   ['pi-use-s100', 'pi-use-s1000', 'pi-use-loss', 'pi-use-dom', 'pi-formula-preview'].forEach(k => delete inputs[k]);
+}
+
+// ---- tabel, kartu, dan cincin mengikuti komponen yang aktif ----
+{
+  const orig = app.state.settings;
+  const labels = c => c.abs.map(x => x.label).join(',') + '|' + c.rate.map(x => x.label).join(',');
+  t('bawaan: kolom Ratus, Ribu, Kalah tampil; Dom tersembunyi', labels(app.statsColumns()) === 'Main,Sesi,Ratus,Ribu,Kalah|Ratus Rate,Ribu Rate,Loss Rate,Partisipasi' && app.statsColumns().worst === true, labels(app.statsColumns()));
+  app.state.settings = { ...orig, pi_use_s100: false, pi_use_loss: false, pi_use_dom: true };
+  t('Ratus dan Kalah dimatikan, Dom dinyalakan: kolom menyesuaikan', labels(app.statsColumns()) === 'Main,Sesi,Ribu,Dom|Ribu Rate,Dom Rate,Partisipasi' && app.statsColumns().worst === false, labels(app.statsColumns()));
+  app.renderStats(); const sh = els['view-stats'].innerHTML;
+  t('tabel statistik: hanya kolom aktif, judul kelompok mengikuti jumlah kolom', sh.includes('Dom Rate') && sh.includes('Ribu Rate') && !sh.includes('Loss Rate') && !sh.includes('Ratus Rate') && !sh.includes('Worst Record') && sh.includes('colspan="4"') && sh.includes('colspan="3"') && sh.includes('>Indeks</th>') && sh.includes('PI = (Persentil Ribu + Persentil Dom) ÷ 2'), sh.slice(0, 200));
+  app.renderDashboard(); const dh = els['view-dashboard'].innerHTML;
+  t('dashboard: bar dan cincin hanya komponen aktif, tanpa Loss Control', dh.includes('Dom Rate') && dh.includes('Ribu Rate') && !dh.includes('Ratus Rate') && !dh.includes('Loss Rate') && !dh.includes('Loss Control') && dh.includes('repeat(2, minmax(0, 1fr))'));
+  app.state.settings = orig; app.renderStats(); app.renderDashboard();
+  t('dikembalikan ke bawaan: Loss Rate kembali tampil', els['view-dashboard'].innerHTML.includes('Loss Rate') && !els['view-stats'].innerHTML.includes('Dom Rate'));
 }
 
 // ---- Piagam Penghargaan (bukan lagi "sertifikat") ----

@@ -1202,13 +1202,21 @@ class DominoLeagueApp {
       : [];
     const plotted = trend.filter(pt => pt.pi !== null);
     const domPi = dom.kind === 'ranked' ? `${leader.performance_index.toFixed(1)}%` : '—';
+    const domName = dom.kind === 'empty' ? 'Belum ada pemimpin' : dom.kind === 'progress' ? dom.top.display_name : leader.display_name;
     const domSub = dom.kind === 'empty' ? 'Belum ada game di season ini'
-      : dom.kind === 'progress' ? `${this.esc(dom.top.display_name)} baru ${dom.top.total_matches} dari ${minG} game (syarat juara)`
-      : dom.kind === 'single' ? `${this.esc(leader.display_name)} satu-satunya yang memenuhi syarat, belum ada pembanding`
-      : `${this.esc(leader.display_name)} memegang skor tertinggi`;
+      : dom.kind === 'progress' ? `Terbanyak main: baru ${dom.top.total_matches} dari ${minG} game (syarat juara)`
+      : dom.kind === 'single' ? 'Satu-satunya yang memenuhi syarat, belum ada pembanding'
+      : 'Memegang skor tertinggi';
+    const piOn = piFlags(settings);
+    // Komponen yang ditampilkan mengikuti pengaturan; Loss Rate ditampilkan apa adanya (makin kecil makin baik)
+    const domComps = [
+      piOn.s100 && { label: 'Ratus Rate', tx: 'text-domino-red', bar: 'bg-domino-red', key: 's100_rate' },
+      piOn.s1000 && { label: 'Ribu Rate', tx: 'text-domino-blue', bar: 'bg-domino-blue', key: 's1000_rate' },
+      piOn.dom && { label: 'Dom Rate', tx: 'text-emerald-600', bar: 'bg-emerald-500', key: 'dom_rate' },
+      piOn.loss && { label: 'Loss Rate', tx: 'text-amber-600', bar: 'bg-amber-500', key: 'loss_rate' }
+    ].filter(Boolean);
     const domPct = v => (leader ? `${Math.round(v)}%` : '—');
     const domW = v => (leader ? Math.max(0, Math.min(100, v)) : 0);
-    const domLossCtl = leader ? Math.max(0, 100 - leader.loss_rate) : 0;
     let domChart = '';
     let domAxis = '';
     if (plotted.length >= 2) {
@@ -1259,11 +1267,12 @@ class DominoLeagueApp {
     const avgOf = k => (played.length ? played.reduce((a, pl) => a + pl[k], 0) / played.length : null);
     const ringVal = v => (v === null ? 0 : Math.max(0, Math.min(100, v)));
     const ringLabel = v => (v === null ? '—' : `${Math.round(v)}%`);
-    const aS100 = avgOf('s100_rate'), aS1000 = avgOf('s1000_rate'), aLoss = avgOf('loss_rate');
-    const aLossCtl = aLoss === null ? null : Math.max(0, 100 - aLoss);
-    const avgS100Rate = ringVal(aS100).toFixed(0), avgS100Label = ringLabel(aS100);
-    const avgS1000Rate = ringVal(aS1000).toFixed(0), avgS1000Label = ringLabel(aS1000);
-    const lossControlRate = ringVal(aLossCtl).toFixed(0), lossControlLabel = ringLabel(aLossCtl);
+    const ringComps = [
+      piOn.s100 && { label: 'Ratus Rate', tx: 'text-domino-red', ring: 'text-domino-red', key: 's100_rate' },
+      piOn.s1000 && { label: 'Ribu Rate', tx: 'text-domino-blue', ring: 'text-domino-blue', key: 's1000_rate' },
+      piOn.dom && { label: 'Dom Rate', tx: 'text-emerald-600', ring: 'text-emerald-500', key: 'dom_rate' },
+      piOn.loss && { label: 'Loss Rate', tx: 'text-amber-700', ring: 'text-amber-500', key: 'loss_rate' }
+    ].filter(Boolean).map(c => { const v = avgOf(c.key); return { ...c, dash: ringVal(v).toFixed(0), text: ringLabel(v) }; });
 
     const recentMatches = [...calc.seasonMatches].reverse().slice(0, 5);
 
@@ -1310,47 +1319,27 @@ class DominoLeagueApp {
         <!-- CARD 2: DOMINASI KLASEMEN (murni dari data) -->
         <div class="lg:col-span-5 bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border flex flex-col justify-between">
           <div>
-            <div class="flex items-start justify-between">
-              <div>
-                <span class="text-[10px] font-black text-amber-800 uppercase tracking-widest block">Dominasi Klasemen</span>
-                <div class="flex items-baseline gap-2 mt-1">
-                  <h3 class="text-3xl font-black text-domino-black">${domPi}</h3>
-                  ${dom.kind === 'ranked' ? '<span class="text-xs font-black text-domino-red px-2 py-0.5 bg-rose-50 rounded-full border border-rose-200">#1 Top</span>' : ''}
-                </div>
-                <p class="text-xs text-slate-500 font-medium mt-0.5">${domSub}</p>
-              </div>
-
-              <div class="w-36 space-y-2">
+            <span class="text-[10px] font-black text-amber-800 uppercase tracking-widest block">Dominasi Klasemen</span>
+            <div class="mt-2 flex items-center gap-2.5 min-w-0">
+              ${dom.kind === 'ranked' || dom.kind === 'single' ? '<span class="text-3xl leading-none shrink-0" aria-hidden="true">👑</span>' : ''}
+              <h3 id="dom-leader-name" class="min-w-0 break-words text-3xl sm:text-4xl font-black text-domino-black leading-none tracking-tight">${this.esc(domName)}</h3>
+            </div>
+            <div class="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <span class="text-2xl font-black text-domino-red leading-none">${domPi}</span>
+              ${dom.kind === 'ranked' ? '<span class="text-xs font-black text-domino-red px-2 py-0.5 bg-rose-50 rounded-full border border-rose-200">#1 Top</span>' : ''}
+              <span class="text-xs text-slate-500 font-medium">${domSub}</span>
+            </div>
+            <div class="mt-4 grid grid-cols-2 gap-x-4 gap-y-2.5">
+              ${domComps.map(c => `
                 <div>
-                  <div class="flex justify-between text-[10px] font-black text-slate-600 mb-0.5">
-                    <span>Ratus Rate</span>
-                    <span class="text-domino-red font-black">${leader ? domPct(leader.s100_rate) : '—'}</span>
+                  <div class="flex justify-between text-[11px] font-black text-slate-600 mb-1">
+                    <span>${c.label}</span>
+                    <span class="${c.tx} font-black">${leader ? domPct(leader[c.key]) : '—'}</span>
                   </div>
                   <div class="w-full h-1.5 bg-amber-100 rounded-full overflow-hidden">
-                    <div style="width: ${leader ? domW(leader.s100_rate) : 0}%" class="h-full bg-domino-red rounded-full"></div>
+                    <div style="width: ${leader ? domW(leader[c.key]) : 0}%" class="h-full ${c.bar} rounded-full"></div>
                   </div>
-                </div>
-
-                <div>
-                  <div class="flex justify-between text-[10px] font-black text-slate-600 mb-0.5">
-                    <span>Ribu Rate</span>
-                    <span class="text-domino-blue font-black">${leader ? domPct(leader.s1000_rate) : '—'}</span>
-                  </div>
-                  <div class="w-full h-1.5 bg-amber-100 rounded-full overflow-hidden">
-                    <div style="width: ${leader ? domW(leader.s1000_rate) : 0}%" class="h-full bg-domino-blue rounded-full"></div>
-                  </div>
-                </div>
-
-                <div>
-                  <div class="flex justify-between text-[10px] font-black text-slate-600 mb-0.5">
-                    <span>Loss Control</span>
-                    <span class="text-amber-600 font-black">${leader ? domPct(domLossCtl) : '—'}</span>
-                  </div>
-                  <div class="w-full h-1.5 bg-amber-100 rounded-full overflow-hidden">
-                    <div style="width: ${leader ? domW(domLossCtl) : 0}%" class="h-full bg-amber-500 rounded-full"></div>
-                  </div>
-                </div>
-              </div>
+                </div>`).join('')}
             </div>
 ${domChart}
           </div>
@@ -1481,43 +1470,19 @@ ${domAxis}
               <span class="text-amber-800 font-black text-sm tracking-widest cursor-pointer">•••</span>
             </div>
 
-            <!-- 3 Donut Rings -->
-            <div class="grid grid-cols-3 gap-2 text-center">
-              <!-- Donut 1: Domino Red (Ratus Rate) -->
+            <!-- Cincin rasio: hanya komponen yang aktif di Pengaturan -->
+            <div class="grid gap-2 text-center" style="grid-template-columns: repeat(${ringComps.length}, minmax(0, 1fr))">
+              ${ringComps.map(c => `
               <div class="flex flex-col items-center">
                 <div class="relative w-16 h-16 flex items-center justify-center">
                   <svg class="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
                     <path class="text-amber-100" stroke-width="3.5" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
-                    <path class="text-domino-red" stroke-width="3.5" stroke-dasharray="${avgS100Rate}, 100" stroke-linecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                    <path class="${c.ring}" stroke-width="3.5" stroke-dasharray="${c.dash}, 100" stroke-linecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
                   </svg>
-                  <span class="absolute font-black text-xs text-domino-black">${avgS100Label}</span>
+                  <span class="absolute font-black text-xs text-domino-black">${c.text}</span>
                 </div>
-                <span class="text-[11px] font-black text-domino-red mt-2">Ratus Rate</span>
-              </div>
-
-              <!-- Donut 2: ACBC Blue (Ribu Rate) -->
-              <div class="flex flex-col items-center">
-                <div class="relative w-16 h-16 flex items-center justify-center">
-                  <svg class="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
-                    <path class="text-amber-100" stroke-width="3.5" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
-                    <path class="text-domino-blue" stroke-width="3.5" stroke-dasharray="${avgS1000Rate}, 100" stroke-linecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
-                  </svg>
-                  <span class="absolute font-black text-xs text-domino-black">${avgS1000Label}</span>
-                </div>
-                <span class="text-[11px] font-black text-domino-blue mt-2">Ribu Rate</span>
-              </div>
-
-              <!-- Donut 3: Domino Golden Yellow (Loss Control) -->
-              <div class="flex flex-col items-center">
-                <div class="relative w-16 h-16 flex items-center justify-center">
-                  <svg class="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
-                    <path class="text-amber-100" stroke-width="3.5" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
-                    <path class="text-amber-500" stroke-width="3.5" stroke-dasharray="${lossControlRate}, 100" stroke-linecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
-                  </svg>
-                  <span class="absolute font-black text-xs text-domino-black">${lossControlLabel}</span>
-                </div>
-                <span class="text-[11px] font-black text-amber-700 mt-2">Loss Control</span>
-              </div>
+                <span class="text-[11px] font-black ${c.tx} mt-2">${c.label}</span>
+              </div>`).join('')}
             </div>
           </div>
 
@@ -1669,9 +1634,9 @@ ${domAxis}
                   </div>
 
                   <!-- Actions Tombol Input Skor di Sesi Ini -->
-                  <div class="flex items-center gap-2.5">
+                  <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
                     ${locked ? '<span class="text-[11px] font-black text-slate-400">🔒 Season terkunci</span>' : isActive ? `
-                      <button onclick="app.openInputMatchModal('${session.session_id}')" class="px-5 py-2.5 bg-domino-red hover:bg-domino-redHover text-white font-black text-xs rounded-2xl shadow-pill transition flex items-center gap-2 active:scale-95">
+                      <button onclick="app.openInputMatchModal('${session.session_id}')" class="w-full sm:w-auto justify-center px-5 py-3 sm:py-2.5 bg-domino-red hover:bg-domino-redHover text-white font-black text-xs rounded-2xl shadow-pill transition flex items-center gap-2 active:scale-95">
                         <span class="text-sm">⚡</span>
                         <span>+ Input Skor Game di Sesi Ini</span>
                       </button>
@@ -1910,53 +1875,29 @@ ${domAxis}
       return;
     }
 
+    // Satu penghitung: label di atas, tombol -/+ besar di kiri-kanan, angka di tengah
+    const ctr = (kind, label, tx, box, press) => pId => `
+              <div class="min-w-0">
+                <label for="${kind}-${pId}" class="block text-[11px] font-black ${tx} mb-1">${label}</label>
+                <div class="flex items-stretch rounded-xl border ${box} overflow-hidden">
+                  <button type="button" onclick="app.adjustCounter('${kind}-${pId}', -1)" aria-label="Kurangi ${label}" class="w-11 h-11 sm:w-9 sm:h-9 shrink-0 ${press} ${tx} font-black text-lg sm:text-sm">-</button>
+                  <input type="number" inputmode="numeric" id="${kind}-${pId}" value="${this._eventDraft[kind + '-' + pId] || 0}" min="0" class="flex-1 min-w-0 w-full h-11 sm:h-9 bg-transparent text-center text-base sm:text-sm font-black ${tx} focus:outline-none">
+                  <button type="button" onclick="app.adjustCounter('${kind}-${pId}', 1)" aria-label="Tambah ${label}" class="w-11 h-11 sm:w-9 sm:h-9 shrink-0 ${press} ${tx} font-black text-lg sm:text-sm">+</button>
+                </div>
+              </div>`;
     container.innerHTML = selectedPlayerIds.map(pId => {
       const player = this.state.players.find(p => p.player_id === pId) || { display_name: pId };
       return `
-        <div class="p-3.5 rounded-2xl bg-white border border-amber-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
-          <div class="w-28">
-            <p class="font-black text-xs text-domino-black">${player.display_name}</p>
-            <span class="text-[10px] text-amber-700 font-mono font-bold">${pId}</span>
+        <div class="p-3.5 rounded-2xl bg-white border border-amber-200 shadow-sm">
+          <div class="flex items-baseline justify-between gap-2 mb-2.5">
+            <p class="font-black text-sm text-domino-black truncate">${this.esc(player.display_name)}</p>
+            <span class="text-[10px] text-amber-700 font-mono font-bold shrink-0">${pId}</span>
           </div>
-
-          <!-- Input Kalah -->
-          <div class="flex items-center gap-2">
-            <label class="text-[11px] text-domino-red font-black">Kalah:</label>
-            <div class="flex items-center bg-rose-50 rounded-xl border border-rose-200 overflow-hidden">
-              <button type="button" onclick="app.adjustCounter('loss-${pId}', -1)" class="w-9 h-9 sm:w-7 sm:h-7 active:bg-rose-200 hover:bg-rose-200 text-domino-red font-black text-base sm:text-xs">-</button>
-              <input type="number" id="loss-${pId}" value="${this._eventDraft['loss-' + pId] || 0}" min="0" class="w-8 h-7 bg-transparent text-center text-xs font-black text-domino-red focus:outline-none">
-              <button type="button" onclick="app.adjustCounter('loss-${pId}', 1)" class="w-9 h-9 sm:w-7 sm:h-7 active:bg-rose-200 hover:bg-rose-200 text-domino-red font-black text-base sm:text-xs">+</button>
-            </div>
-          </div>
-
-          <!-- Input Ratus -->
-          <div class="flex items-center gap-2">
-            <label class="text-[11px] text-amber-700 font-black" title="Ratus (2 kartu: 1 balak + 1 bukan)">Ratus:</label>
-            <div class="flex items-center bg-amber-50 rounded-xl border border-amber-300 overflow-hidden">
-              <button type="button" onclick="app.adjustCounter('s100-${pId}', -1)" class="w-9 h-9 sm:w-7 sm:h-7 active:bg-amber-200 hover:bg-amber-200 text-amber-900 font-black text-base sm:text-xs">-</button>
-              <input type="number" id="s100-${pId}" value="${this._eventDraft['s100-' + pId] || 0}" min="0" class="w-8 h-7 bg-transparent text-center text-xs font-black text-amber-900 focus:outline-none">
-              <button type="button" onclick="app.adjustCounter('s100-${pId}', 1)" class="w-9 h-9 sm:w-7 sm:h-7 active:bg-amber-200 hover:bg-amber-200 text-amber-900 font-black text-base sm:text-xs">+</button>
-            </div>
-          </div>
-
-          <!-- Input Ribu -->
-          <div class="flex items-center gap-2">
-            <label class="text-[11px] text-domino-blue font-black" title="Ribu (3 kartu serentak)">Ribu:</label>
-            <div class="flex items-center bg-sky-50 rounded-xl border border-sky-300 overflow-hidden">
-              <button type="button" onclick="app.adjustCounter('s1000-${pId}', -1)" class="w-9 h-9 sm:w-7 sm:h-7 active:bg-sky-200 hover:bg-sky-200 text-domino-blue font-black text-base sm:text-xs">-</button>
-              <input type="number" id="s1000-${pId}" value="${this._eventDraft['s1000-' + pId] || 0}" min="0" class="w-8 h-7 bg-transparent text-center text-xs font-black text-domino-blue focus:outline-none">
-              <button type="button" onclick="app.adjustCounter('s1000-${pId}', 1)" class="w-9 h-9 sm:w-7 sm:h-7 active:bg-sky-200 hover:bg-sky-200 text-domino-blue font-black text-base sm:text-xs">+</button>
-            </div>
-          </div>
-
-          <!-- Input Dom (menang) -->
-          <div class="flex items-center gap-2">
-            <label class="text-[11px] text-emerald-700 font-black" title="Dom (menang: kartu habis lebih dulu)">Dom:</label>
-            <div class="flex items-center bg-emerald-50 rounded-xl border border-emerald-300 overflow-hidden">
-              <button type="button" onclick="app.adjustCounter('dom-${pId}', -1)" class="w-9 h-9 sm:w-7 sm:h-7 active:bg-emerald-200 hover:bg-emerald-200 text-emerald-800 font-black text-base sm:text-xs">-</button>
-              <input type="number" id="dom-${pId}" value="${this._eventDraft['dom-' + pId] || 0}" min="0" class="w-8 h-7 bg-transparent text-center text-xs font-black text-emerald-800 focus:outline-none">
-              <button type="button" onclick="app.adjustCounter('dom-${pId}', 1)" class="w-9 h-9 sm:w-7 sm:h-7 active:bg-emerald-200 hover:bg-emerald-200 text-emerald-800 font-black text-base sm:text-xs">+</button>
-            </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            ${ctr('loss', 'Kalah', 'text-domino-red', 'bg-rose-50 border-rose-200', 'active:bg-rose-200 hover:bg-rose-200')(pId)}
+            ${ctr('dom', 'Dom (menang)', 'text-emerald-700', 'bg-emerald-50 border-emerald-300', 'active:bg-emerald-200 hover:bg-emerald-200')(pId)}
+            ${ctr('s100', 'Ratus', 'text-amber-800', 'bg-amber-50 border-amber-300', 'active:bg-amber-200 hover:bg-amber-200')(pId)}
+            ${ctr('s1000', 'Ribu', 'text-domino-blue', 'bg-sky-50 border-sky-300', 'active:bg-sky-200 hover:bg-sky-200')(pId)}
           </div>
         </div>
       `;
@@ -2420,6 +2361,7 @@ ${domAxis}
     const calc = this.getCalculations();
     const container = document.getElementById('view-stats');
     if (!container) return;
+    const cols = this.statsColumns();
 
     container.innerHTML = `
       <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -2446,21 +2388,12 @@ ${domAxis}
                 <div class="font-black ${p.eligible_champion ? 'text-domino-red text-xl' : 'text-slate-400 text-xl'}">${p.eligible_champion ? p.performance_index : '-'}</div>
               </div>
             </div>
-            <div class="mt-3 grid grid-cols-6 gap-1.5 text-center">
-              <div class="rounded-xl bg-amber-50 py-1.5"><div class="font-mono font-black text-domino-black">${p.total_matches}</div><div class="text-[9px] font-bold uppercase text-amber-800/80">Main</div></div>
-              <div class="rounded-xl bg-amber-50 py-1.5"><div class="font-mono font-black text-domino-black">${p.total_sessions}</div><div class="text-[9px] font-bold uppercase text-amber-800/80">Sesi</div></div>
-              <div class="rounded-xl bg-amber-50 py-1.5"><div class="font-mono font-black text-amber-700">${p.total_s100}</div><div class="text-[9px] font-bold uppercase text-amber-800/80">Ratus</div></div>
-              <div class="rounded-xl bg-sky-50 py-1.5"><div class="font-mono font-black text-domino-blue">${p.total_s1000}</div><div class="text-[9px] font-bold uppercase text-sky-800/80">Ribu</div></div>
-              <div class="rounded-xl bg-emerald-50 py-1.5"><div class="font-mono font-black text-emerald-700">${p.total_dom}</div><div class="text-[9px] font-bold uppercase text-emerald-800/80">Dom</div></div>
-              <div class="rounded-xl bg-rose-50 py-1.5"><div class="font-mono font-black text-domino-red">${p.total_loss}</div><div class="text-[9px] font-bold uppercase text-rose-800/80">Kalah</div></div>
+            <div class="mt-3 grid gap-1.5 text-center" style="grid-template-columns: repeat(${cols.abs.length}, minmax(0, 1fr))">
+              ${cols.abs.map(c => `<div class="rounded-xl ${c.tile} py-1.5"><div class="font-mono font-black ${c.tv}">${p[c.key]}</div><div class="text-[9px] font-bold uppercase ${c.tl}">${c.label}</div></div>`).join('')}
             </div>
             <div class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-              <div class="flex justify-between"><span class="text-slate-500 font-semibold">Ratus Rate</span><span class="font-mono font-black text-amber-800">${p.s100_rate}%</span></div>
-              <div class="flex justify-between"><span class="text-slate-500 font-semibold">Ribu Rate</span><span class="font-mono font-black text-domino-blue">${p.s1000_rate}%</span></div>
-              <div class="flex justify-between"><span class="text-slate-500 font-semibold">Dom Rate</span><span class="font-mono font-black text-emerald-700">${p.dom_rate}%</span></div>
-              <div class="flex justify-between"><span class="text-slate-500 font-semibold">Loss Rate</span><span class="font-mono font-black text-domino-red">${p.loss_rate}%</span></div>
-              <div class="flex justify-between"><span class="text-slate-500 font-semibold">Partisipasi</span><span class="font-mono font-black text-domino-black">${p.participation_rate}%</span></div>
-              <div class="flex justify-between col-span-2"><span class="text-slate-500 font-semibold">Worst Record</span><span class="font-mono font-black text-domino-red">${p.worst_record.count} <span class="text-amber-800 font-semibold">/ sesi</span></span></div>
+              ${cols.rate.map(c => `<div class="flex justify-between"><span class="text-slate-500 font-semibold">${c.label}</span><span class="font-mono font-black ${c.tv}">${p[c.key]}%</span></div>`).join('')}
+              ${cols.worst ? `<div class="flex justify-between col-span-2"><span class="text-slate-500 font-semibold">Worst Record</span><span class="font-mono font-black text-domino-red">${p.worst_record.count} <span class="text-amber-800 font-semibold">/ sesi</span></span></div>` : ''}
             </div>
           </div>`).join('')}
       </div>
@@ -2471,31 +2404,14 @@ ${domAxis}
             <thead>
               <tr class="bg-amber-50/80 border-b border-amber-200 text-amber-900 text-[10px] uppercase font-black tracking-wider">
                 <th rowspan="2" class="py-3 px-3.5 border-r border-amber-200">Pemain</th>
-                <th colspan="6" class="py-2 px-3 text-center bg-domino-yellowLight border-r border-amber-200 text-amber-950 font-black">
-                  Statistik Akumulatif
-                </th>
-                <th colspan="5" class="py-2 px-3 text-center bg-sky-50 border-r border-sky-200 text-domino-blue font-black">
-                  Statistik Rasio (per 100 Game)
-                </th>
-                <th colspan="2" class="py-2 px-3 text-center bg-rose-50 text-domino-red font-black">
-                  Rekor & Indeks
-                </th>
+                <th colspan="${cols.abs.length}" class="py-2 px-3 text-center bg-domino-yellowLight border-r border-amber-200 text-amber-950 font-black">Statistik Akumulatif</th>
+                <th colspan="${cols.rate.length}" class="py-2 px-3 text-center bg-sky-50 border-r border-sky-200 text-domino-blue font-black">Statistik Rasio (per 100 Game)</th>
+                <th colspan="${cols.worst ? 2 : 1}" class="py-2 px-3 text-center bg-rose-50 text-domino-red font-black">${cols.worst ? 'Rekor & Indeks' : 'Indeks'}</th>
               </tr>
               <tr class="bg-amber-50/40 border-b border-amber-200 text-amber-900/80 text-[9px] uppercase font-bold">
-                <th class="py-2 px-2.5 text-center">Main</th>
-                <th class="py-2 px-2.5 text-center">Sesi</th>
-                <th class="py-2 px-2.5 text-center text-amber-700">Ratus</th>
-                <th class="py-2 px-2.5 text-center text-domino-blue">Ribu</th>
-                <th class="py-2 px-2.5 text-center text-emerald-700">Dom</th>
-                <th class="py-2 px-2.5 text-center text-domino-red border-r border-amber-200">Kalah</th>
-                
-                <th class="py-2 px-2.5 text-center text-amber-700">Ratus Rate</th>
-                <th class="py-2 px-2.5 text-center text-domino-blue">Ribu Rate</th>
-                <th class="py-2 px-2.5 text-center text-emerald-700">Dom Rate</th>
-                <th class="py-2 px-2.5 text-center text-domino-red">Loss Rate</th>
-                <th class="py-2 px-2.5 text-center border-r border-sky-200">Partisipasi</th>
-
-                <th class="py-2 px-2.5 text-center">Worst Record</th>
+                ${cols.abs.map((c, i) => `<th class="py-2 px-2.5 text-center ${c.th} ${i === cols.abs.length - 1 ? 'border-r border-amber-200' : ''}">${c.label}</th>`).join('')}
+                ${cols.rate.map((c, i) => `<th class="py-2 px-2.5 text-center ${c.th} ${i === cols.rate.length - 1 ? 'border-r border-sky-200' : ''}">${c.label}</th>`).join('')}
+                ${cols.worst ? '<th class="py-2 px-2.5 text-center">Worst Record</th>' : ''}
                 <th class="py-2 px-2.5 text-right font-black text-domino-black">PI</th>
               </tr>
             </thead>
@@ -2503,27 +2419,13 @@ ${domAxis}
               ${calc.stats.map(p => `
                 <tr class="hover:bg-amber-50/40 transition ${!p.eligible_champion ? 'opacity-70' : ''}">
                   <td class="py-3 px-3.5 font-black text-domino-black border-r border-amber-200">
-                    ${p.display_name}
+                    ${this.esc(p.display_name)}
                     ${!p.eligible_champion ? '<span class="block text-[8px] text-amber-700 font-normal">Belum bersyarat</span>' : ''}
                   </td>
-                  
-                  <td class="py-3 px-2.5 text-center font-mono font-bold">${p.total_matches}</td>
-                  <td class="py-3 px-2.5 text-center font-mono">${p.total_sessions}</td>
-                  <td class="py-3 px-2.5 text-center font-mono text-amber-700 font-bold">${p.total_s100}</td>
-                  <td class="py-3 px-2.5 text-center font-mono text-domino-blue font-bold">${p.total_s1000}</td>
-                  <td class="py-3 px-2.5 text-center font-mono text-emerald-700 font-bold">${p.total_dom}</td>
-                  <td class="py-3 px-2.5 text-center font-mono text-domino-red font-bold border-r border-amber-200">${p.total_loss}</td>
-
-                  <td class="py-3 px-2.5 text-center font-mono font-black text-amber-800">${p.s100_rate}%</td>
-                  <td class="py-3 px-2.5 text-center font-mono font-black text-domino-blue">${p.s1000_rate}%</td>
-                  <td class="py-3 px-2.5 text-center font-mono font-black text-emerald-700">${p.dom_rate}%</td>
-                  <td class="py-3 px-2.5 text-center font-mono font-black text-domino-red">${p.loss_rate}%</td>
-                  <td class="py-3 px-2.5 text-center font-mono border-r border-sky-200">${p.participation_rate}%</td>
-
-                  <td class="py-3 px-2.5 text-center text-[10px]">
-                    <span class="font-black text-domino-red">${p.worst_record.count}</span> <span class="text-amber-800">/ sesi</span>
-                  </td>
-                  <td class="py-3 px-2.5 text-right font-black ${p.eligible_champion ? 'text-domino-red text-sm' : 'text-slate-400'}">
+                  ${cols.abs.map((c, i) => `<td class="py-3 px-2.5 text-center font-mono ${c.td} ${i === cols.abs.length - 1 ? 'border-r border-amber-200' : ''}">${p[c.key]}</td>`).join('')}
+                  ${cols.rate.map((c, i) => `<td class="py-3 px-2.5 text-center font-mono ${c.td} ${i === cols.rate.length - 1 ? 'border-r border-sky-200' : ''}">${p[c.key]}%</td>`).join('')}
+                  ${cols.worst ? `<td class="py-3 px-2.5 text-center text-[10px]"><span class="font-black text-domino-red">${p.worst_record.count}</span> <span class="text-amber-800">/ sesi</span></td>` : ''}
+                  <td class="py-3 px-2.5 text-right font-black ${p.eligible_champion ? 'text-domino-red text-sm' : 'text-slate-300'}">
                     ${p.eligible_champion ? p.performance_index : '-'}
                   </td>
                 </tr>
@@ -2533,6 +2435,27 @@ ${domAxis}
         </div>
       </div>
     `;
+  }
+
+  // Kolom tabel Statistik mengikuti komponen perhitungan yang aktif di Pengaturan
+  statsColumns() {
+    const f = piFlags(this.state.settings);
+    const abs = [
+      { key: 'total_matches', label: 'Main', th: '', td: 'font-bold', tile: 'bg-amber-50', tv: 'text-domino-black', tl: 'text-amber-800/80' },
+      { key: 'total_sessions', label: 'Sesi', th: '', td: '', tile: 'bg-amber-50', tv: 'text-domino-black', tl: 'text-amber-800/80' },
+      f.s100 && { key: 'total_s100', label: 'Ratus', th: 'text-amber-700', td: 'text-amber-700 font-bold', tile: 'bg-amber-50', tv: 'text-amber-700', tl: 'text-amber-800/80' },
+      f.s1000 && { key: 'total_s1000', label: 'Ribu', th: 'text-domino-blue', td: 'text-domino-blue font-bold', tile: 'bg-sky-50', tv: 'text-domino-blue', tl: 'text-sky-800/80' },
+      f.dom && { key: 'total_dom', label: 'Dom', th: 'text-emerald-700', td: 'text-emerald-700 font-bold', tile: 'bg-emerald-50', tv: 'text-emerald-700', tl: 'text-emerald-800/80' },
+      f.loss && { key: 'total_loss', label: 'Kalah', th: 'text-domino-red', td: 'text-domino-red font-bold', tile: 'bg-rose-50', tv: 'text-domino-red', tl: 'text-rose-800/80' }
+    ].filter(Boolean);
+    const rate = [
+      f.s100 && { key: 's100_rate', label: 'Ratus Rate', th: 'text-amber-700', td: 'font-black text-amber-800', tv: 'text-amber-800' },
+      f.s1000 && { key: 's1000_rate', label: 'Ribu Rate', th: 'text-domino-blue', td: 'font-black text-domino-blue', tv: 'text-domino-blue' },
+      f.dom && { key: 'dom_rate', label: 'Dom Rate', th: 'text-emerald-700', td: 'font-black text-emerald-700', tv: 'text-emerald-700' },
+      f.loss && { key: 'loss_rate', label: 'Loss Rate', th: 'text-domino-red', td: 'font-black text-domino-red', tv: 'text-domino-red' },
+      { key: 'participation_rate', label: 'Partisipasi', th: '', td: '', tv: 'text-domino-black' }
+    ].filter(Boolean);
+    return { abs, rate, worst: f.loss };
   }
 
   // ==========================================

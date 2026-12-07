@@ -220,6 +220,10 @@ Data awal: jika tidak ada data, instalasi baru dimulai dengan data contoh `[DEMO
 - Riwayat Perubahan ditampilkan sebagai garis waktu: dikelompokkan per hari, ikon dan lencana per jenis (PAKSA, ADMIN, dst.), alasan dalam kotak tersendiri.
 - Cara memeriksa tampilan HP tanpa perangkat: Chromium (Playwright) dengan viewport 390 px dan CSS Tailwind hasil build; ukur `scrollWidth` harus sama dengan lebar layar.
 - **Piagam Penghargaan** (`openPiagamModal`; istilah lama sudah diganti di seluruh aplikasi dan dokumen): kertas A4 lanskap bergaya piagam resmi: bingkai merah bertekstur, panel putih, garis emas dengan hiasan sudut, hiasan sudut emas berbentuk siku lengkung (busur cekung, dua rosetta setengah lingkaran di tepi, kipas sinar di sudut, busur putus-putus) yang digambar sebagai SVG di `piagamCornerSvg()`, kop (medali bulat berisi kartu domino, nama liga huruf kapital berjarak, segel tahun season), judul merah "PIAGAM PENGHARGAAN", nomor, nama penerima berhuruf tulisan tangan (Great Vibes), uraian, tanggal, dan penyelenggara. Ukuran semua huruf memakai satuan `cqw` (persen lebar piagam) sehingga pratinjau di HP tinggal mengecil. Cetak/Simpan PDF memakai `@page` A4 lanskap dan harus tetap satu halaman. Nomor piagam: `urutan/DL/ID-season/tahun`. Tidak memakai lambang negara.
+- **Tampilan mengikuti komponen PI yang aktif** (`piFlags`): tabel dan kartu Statistik (`statsColumns()`), bar "Dominasi Klasemen", dan cincin "Rasio & Efisiensi Musim" di Dashboard hanya menampilkan komponen yang dihidupkan. Dom tampil hanya bila dinyalakan; bila Kalah dimatikan, kolom Kalah, Loss Rate, dan Worst Record ikut tersembunyi. Ekspor Excel/CSV tetap memuat semua kolom.
+- **Loss Rate** (bukan lagi "Loss Control") ditampilkan apa adanya: makin kecil makin baik. Dulu kartu menampilkan 100 − Loss Rate.
+- Kartu **Dominasi Klasemen**: nama pemuncak ditampilkan paling besar (3xl sampai 4xl, tebal, dengan 👑) di bagian atas, lalu PI, lencana #1 Top, dan keterangan; bar komponen ada di bawahnya dalam dua kolom.
+- Input Skor di HP: tiap pemain punya kartu dengan empat penghitung (Kalah, Dom, Ratus, Ribu) dalam grid 2 kolom; tombol minus/plus 44 px. Layar kecil diuji sampai lebar 360 px; semua tombol aksi sesi membungkus ke baris baru.
 
 ## 9. Struktur file
 
@@ -275,8 +279,8 @@ node scripts/smoke-test.mjs https://<REF>.supabase.co/functions/v1/api --origin 
 
 Perintah: `npm test` menjalankan semua suite pada dua target: `node` (server Node) dan `edge` (Edge Function dengan Supabase tiruan). Jumlah pemeriksaan pada uji terakhir (semua lulus):
 
-- Target node: `mvp` 32, `server` 77, `admin` 37, `sessions` 27, `initial-data` 5, `client-login` 46, `client-features` 97, `dashboard` 53, `modals` 93.
-- Target edge: `server` 74 (tiga uji khusus file statis dilewati), `admin` 37, `sessions` 27, `initial-data` 5, `client-login` 46, `client-features` 97, `dashboard` 53, `modals` 93, `keys` 15 (kunci Supabase format baru dan lama).
+- Target node: `mvp` 32, `server` 77, `admin` 37, `sessions` 27, `initial-data` 5, `client-login` 46, `client-features` 102, `dashboard` 53, `modals` 93.
+- Target edge: `server` 74 (tiga uji khusus file statis dilewati), `admin` 37, `sessions` 27, `initial-data` 5, `client-login` 46, `client-features` 102, `dashboard` 53, `modals` 93, `keys` 15 (kunci Supabase format baru dan lama).
 - Uji browser sungguhan di Chromium (`bash test/e2e-browser.sh`, butuh Python dan Playwright): 38 lulus pada skenario normal (tampilan dan API di dua alamat berbeda, dua "HP" saling melihat perubahan, pengesahan lintas perangkat, menu samping, pop-up, dashboard tanpa NaN) dan 3 lulus pada skenario CORS salah (browser memblokir dengan pesan jelas).
 - Uji asap terhadap deployment asli: 18 lulus.
 
