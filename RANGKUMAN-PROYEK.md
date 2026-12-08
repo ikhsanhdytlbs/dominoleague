@@ -224,6 +224,7 @@ Data awal: jika tidak ada data, instalasi baru dimulai dengan data contoh `[DEMO
 - **Loss Rate** (bukan lagi "Loss Control") ditampilkan apa adanya: makin kecil makin baik. Dulu kartu menampilkan 100 − Loss Rate.
 - Kartu **Dominasi Klasemen**: nama pemuncak ditampilkan paling besar (3xl sampai 4xl, tebal, dengan 👑) di bagian atas, lalu PI, lencana #1 Top, dan keterangan; bar komponen ada di bawahnya dalam dua kolom.
 - Input Skor di HP: tiap pemain punya kartu dengan empat penghitung (Kalah, Dom, Ratus, Ribu) dalam grid 2 kolom; tombol minus/plus 44 px. Layar kecil diuji sampai lebar 360 px; semua tombol aksi sesi membungkus ke baris baru.
+- **Tabel Statistik bisa diurutkan.** Klik judul kolom (Pemain, tiap kolom angka dan rasio, Worst Record, PI): klik pertama terbesar dulu (Pemain: A ke Z), klik kedua dibalik, klik ketiga kembali ke peringkat awal. Pemain yang belum bersyarat selalu di bawah saat mengurutkan PI. Di HP (tabel diganti kartu) tersedia pilihan **Urutkan** dan tombol panah untuk membalik. Urutan disimpan di `app._statsSort` selama aplikasi terbuka; bila kolomnya disembunyikan pengaturan komponen PI, urutan diabaikan. Logika: `sortStats`, `sortedStats`, `statsSortValue`.
 
 ## 9. Struktur file
 
@@ -279,8 +280,8 @@ node scripts/smoke-test.mjs https://<REF>.supabase.co/functions/v1/api --origin 
 
 Perintah: `npm test` menjalankan semua suite pada dua target: `node` (server Node) dan `edge` (Edge Function dengan Supabase tiruan). Jumlah pemeriksaan pada uji terakhir (semua lulus):
 
-- Target node: `mvp` 32, `server` 77, `admin` 37, `sessions` 27, `initial-data` 5, `client-login` 46, `client-features` 102, `dashboard` 53, `modals` 93.
-- Target edge: `server` 74 (tiga uji khusus file statis dilewati), `admin` 37, `sessions` 27, `initial-data` 5, `client-login` 46, `client-features` 102, `dashboard` 53, `modals` 93, `keys` 15 (kunci Supabase format baru dan lama).
+- Target node: `mvp` 32, `server` 77, `admin` 37, `sessions` 27, `initial-data` 5, `client-login` 46, `client-features` 114, `dashboard` 53, `modals` 93.
+- Target edge: `server` 74 (tiga uji khusus file statis dilewati), `admin` 37, `sessions` 27, `initial-data` 5, `client-login` 46, `client-features` 114, `dashboard` 53, `modals` 93, `keys` 15 (kunci Supabase format baru dan lama).
 - Uji browser sungguhan di Chromium (`bash test/e2e-browser.sh`, butuh Python dan Playwright): 38 lulus pada skenario normal (tampilan dan API di dua alamat berbeda, dua "HP" saling melihat perubahan, pengesahan lintas perangkat, menu samping, pop-up, dashboard tanpa NaN) dan 3 lulus pada skenario CORS salah (browser memblokir dengan pesan jelas).
 - Uji asap terhadap deployment asli: 18 lulus.
 

@@ -265,6 +265,39 @@ app.askFinal = askedBefore2; app.closeModal();
   t('dikembalikan ke bawaan: Loss Rate kembali tampil', els['view-dashboard'].innerHTML.includes('Loss Rate') && !els['view-stats'].innerHTML.includes('Dom Rate'));
 }
 
+// ---- tabel Statistik bisa diurutkan dengan klik judul kolom ----
+{
+  const names = () => [...els['view-stats'].innerHTML.matchAll(/<td class="py-3 px-3\.5 font-black[^>]*>\s*([^<\n]+?)\s*(?:<|\n)/g)].map(m => m[1]);
+  const base = app.getCalculations().stats;
+  app._statsSort = null; app.renderStats();
+  t('urutan awal mengikuti peringkat PI', JSON.stringify(names()) === JSON.stringify(base.map(p => p.display_name)), names());
+  const h = els['view-stats'].innerHTML;
+  t('judul kolom bisa diklik: Pemain, kolom angka, Worst Record, PI', ["'display_name'", "'total_matches'", "'total_s100'", "'s100_rate'", "'worst'", "'performance_index'"].every(k => h.includes(`app.sortStats(${k})`)) && h.includes('aria-sort="none"'));
+  app.sortStats('total_matches');
+  const byMain = [...base].sort((a, b) => b.total_matches - a.total_matches);
+  const n1 = names();
+  t('klik pertama: terbesar dulu', app._statsSort.dir === 'desc' && els['view-stats'].innerHTML.includes('aria-sort="descending"') && base.find(p => p.display_name === n1[0]).total_matches === byMain[0].total_matches, n1);
+  app.sortStats('total_matches');
+  const n2 = names();
+  t('klik kedua: dibalik (terkecil dulu)', app._statsSort.dir === 'asc' && els['view-stats'].innerHTML.includes('aria-sort="ascending"') && base.find(p => p.display_name === n2[0]).total_matches === byMain[byMain.length - 1].total_matches, n2);
+  app.sortStats('total_matches');
+  t('klik ketiga: kembali ke urutan awal', app._statsSort === null && JSON.stringify(names()) === JSON.stringify(base.map(p => p.display_name)));
+  app.sortStats('display_name');
+  const az = names();
+  t('Pemain: A ke Z dulu, lalu Z ke A', JSON.stringify(az) === JSON.stringify([...az].sort((a, b) => a.localeCompare(b, 'id'))));
+  app.sortStats('display_name');
+  t('Pemain: klik kedua Z ke A', JSON.stringify(names()) === JSON.stringify([...az].reverse()));
+  app._statsSort = null; app.sortStats('performance_index'); const piDesc = names(); app.sortStats('performance_index'); const piAsc = names();
+  const inel = base.filter(p => !p.eligible_champion).map(p => p.display_name);
+  t('PI: pemain belum bersyarat selalu paling bawah, naik maupun turun', inel.length > 0 && inel.every(n => piDesc.slice(-inel.length).includes(n)) && inel.every(n => piAsc.slice(-inel.length).includes(n)), [piDesc, piAsc]);
+  app._statsSort = null; app.sortStatsSelect('total_s100');
+  t('HP: pilihan Urutkan memakai klik pertama (terbesar dulu)', app._statsSort.key === 'total_s100' && app._statsSort.dir === 'desc' && els['view-stats'].innerHTML.includes('id="stats-sort-select"') && els['view-stats'].innerHTML.includes('>Ratus</option>'));
+  app.sortStatsToggleDir(); t('HP: tombol panah membalik urutan', app._statsSort.dir === 'asc');
+  const keep = app.state.settings; app.state.settings = { ...keep, pi_use_s100: false }; app.renderStats();
+  t('kolom yang disembunyikan pengaturan tidak lagi dipakai mengurutkan', app.activeStatsSort(app.statsColumns()) === null && !els['view-stats'].innerHTML.includes("sortStats('total_s100')"));
+  app.state.settings = keep; app.sortStatsSelect(''); t('pilihan "Peringkat awal" menghapus urutan', app._statsSort === null);
+}
+
 // ---- Piagam Penghargaan (bukan lagi "sertifikat") ----
 {
   const calcNow = app.getCalculations(); const aw = calcNow.awards.find(a => a.winners.length);

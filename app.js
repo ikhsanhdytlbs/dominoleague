@@ -2362,12 +2362,14 @@ ${domAxis}
     const container = document.getElementById('view-stats');
     if (!container) return;
     const cols = this.statsColumns();
+    const sort = this.activeStatsSort(cols);
+    const rows = this.sortedStats(calc.stats, sort);
 
     container.innerHTML = `
       <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h3 class="text-xl font-black text-domino-black tracking-tight">Statistik Akumulatif & Rasio Pemain</h3>
-          <p class="text-xs text-amber-800 font-medium mt-0.5">Statistik absolut dan rasio per 100 game ditampilkan berdampingan.</p>
+          <p class="text-xs text-amber-800 font-medium mt-0.5">Statistik absolut dan rasio per 100 game ditampilkan berdampingan. <span class="hidden md:inline">Klik judul kolom untuk mengurutkan.</span><span class="md:hidden">Gunakan pilihan Urutkan di bawah.</span></p>
           <p class="text-[11px] text-amber-900 font-bold mt-1.5">${this.esc(piFormulaText(this.state.settings))}</p>
         </div>
         <button onclick="app.exportToExcel()" class="px-4 py-2 bg-white border border-amber-300 hover:bg-amber-50 text-amber-950 text-xs font-black rounded-2xl shadow-sm transition flex items-center gap-1.5">
@@ -2375,8 +2377,16 @@ ${domAxis}
         </button>
       </div>
 
+      <div class="md:hidden flex items-center gap-2 mb-3">
+        <label for="stats-sort-select" class="text-[11px] font-black text-amber-900 shrink-0">Urutkan</label>
+        <select id="stats-sort-select" onchange="app.sortStatsSelect(this.value)" class="flex-1 min-w-0 h-11 bg-amber-50 border border-amber-200 rounded-xl px-3 text-xs font-bold text-domino-black">
+          ${this.statsSortOptions(cols).map(o => `<option value="${o.key}" ${(sort ? sort.key : '') === o.key ? 'selected' : ''}>${o.label}</option>`).join('')}
+        </select>
+        <button type="button" onclick="app.sortStatsToggleDir()" aria-label="Balik urutan" class="w-11 h-11 shrink-0 rounded-xl bg-amber-50 border border-amber-200 text-domino-black font-black text-sm">${sort && sort.dir === 'asc' ? '▲' : '▼'}</button>
+      </div>
+
       <div class="md:hidden space-y-3">
-        ${calc.stats.map(p => `
+        ${rows.map(p => `
           <div class="bg-white rounded-[22px] p-4 shadow-card border border-domino-border ${!p.eligible_champion ? 'opacity-80' : ''}">
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
@@ -2403,20 +2413,20 @@ ${domAxis}
           <table class="w-full text-left border-collapse text-xs">
             <thead>
               <tr class="bg-amber-50/80 border-b border-amber-200 text-amber-900 text-[10px] uppercase font-black tracking-wider">
-                <th rowspan="2" class="py-3 px-3.5 border-r border-amber-200">Pemain</th>
+                <th rowspan="2" aria-sort="${this.ariaSort(sort, 'display_name')}" class="py-3 px-3.5 border-r border-amber-200">${this.sortBtn(sort, 'display_name', 'Pemain', 'justify-start')}</th>
                 <th colspan="${cols.abs.length}" class="py-2 px-3 text-center bg-domino-yellowLight border-r border-amber-200 text-amber-950 font-black">Statistik Akumulatif</th>
                 <th colspan="${cols.rate.length}" class="py-2 px-3 text-center bg-sky-50 border-r border-sky-200 text-domino-blue font-black">Statistik Rasio (per 100 Game)</th>
                 <th colspan="${cols.worst ? 2 : 1}" class="py-2 px-3 text-center bg-rose-50 text-domino-red font-black">${cols.worst ? 'Rekor & Indeks' : 'Indeks'}</th>
               </tr>
               <tr class="bg-amber-50/40 border-b border-amber-200 text-amber-900/80 text-[9px] uppercase font-bold">
-                ${cols.abs.map((c, i) => `<th class="py-2 px-2.5 text-center ${c.th} ${i === cols.abs.length - 1 ? 'border-r border-amber-200' : ''}">${c.label}</th>`).join('')}
-                ${cols.rate.map((c, i) => `<th class="py-2 px-2.5 text-center ${c.th} ${i === cols.rate.length - 1 ? 'border-r border-sky-200' : ''}">${c.label}</th>`).join('')}
-                ${cols.worst ? '<th class="py-2 px-2.5 text-center">Worst Record</th>' : ''}
-                <th class="py-2 px-2.5 text-right font-black text-domino-black">PI</th>
+                ${cols.abs.map((c, i) => `<th aria-sort="${this.ariaSort(sort, c.key)}" class="py-1 px-1 text-center ${c.th} ${i === cols.abs.length - 1 ? 'border-r border-amber-200' : ''}">${this.sortBtn(sort, c.key, c.label)}</th>`).join('')}
+                ${cols.rate.map((c, i) => `<th aria-sort="${this.ariaSort(sort, c.key)}" class="py-1 px-1 text-center ${c.th} ${i === cols.rate.length - 1 ? 'border-r border-sky-200' : ''}">${this.sortBtn(sort, c.key, c.label)}</th>`).join('')}
+                ${cols.worst ? `<th aria-sort="${this.ariaSort(sort, 'worst')}" class="py-1 px-1 text-center">${this.sortBtn(sort, 'worst', 'Worst Record')}</th>` : ''}
+                <th aria-sort="${this.ariaSort(sort, 'performance_index')}" class="py-1 px-1 text-right font-black text-domino-black">${this.sortBtn(sort, 'performance_index', 'PI', 'justify-end')}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-amber-100/60 text-slate-700 font-semibold">
-              ${calc.stats.map(p => `
+              ${rows.map(p => `
                 <tr class="hover:bg-amber-50/40 transition ${!p.eligible_champion ? 'opacity-70' : ''}">
                   <td class="py-3 px-3.5 font-black text-domino-black border-r border-amber-200">
                     ${this.esc(p.display_name)}
@@ -2435,6 +2445,75 @@ ${domAxis}
         </div>
       </div>
     `;
+  }
+
+  // ---- Pengurutan tabel Statistik (klik judul kolom; di HP lewat pilihan "Urutkan") ----
+  // Klik pertama: terbesar dulu (nama: A ke Z); klik kedua: dibalik; klik ketiga: kembali ke urutan awal (peringkat PI).
+  statsSortKeys(cols) {
+    return ['display_name', ...cols.abs.map(c => c.key), ...cols.rate.map(c => c.key), ...(cols.worst ? ['worst'] : []), 'performance_index'];
+  }
+
+  activeStatsSort(cols) {
+    const cur = this._statsSort;
+    if (!cur) return null;
+    return this.statsSortKeys(cols).includes(cur.key) ? cur : null; // kolom yang disembunyikan pengaturan tidak dipakai lagi
+  }
+
+  statsSortValue(p, key) {
+    if (key === 'display_name') return String(p.display_name || '').toLowerCase();
+    if (key === 'worst') return Number(p.worst_record ? p.worst_record.count : 0);
+    if (key === 'performance_index') return p.eligible_champion ? Number(p.performance_index) : null; // belum bersyarat selalu di bawah
+    return Number(p[key]) || 0;
+  }
+
+  sortedStats(list, sort) {
+    if (!sort) return list;
+    const mul = sort.dir === 'asc' ? 1 : -1;
+    return [...list].sort((a, b) => {
+      const va = this.statsSortValue(a, sort.key), vb = this.statsSortValue(b, sort.key);
+      if (va === null && vb === null) return 0;
+      if (va === null) return 1;
+      if (vb === null) return -1;
+      if (typeof va === 'string') return va.localeCompare(vb, 'id') * mul;
+      return (va - vb) * mul;
+    });
+  }
+
+  ariaSort(sort, key) {
+    return sort && sort.key === key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none';
+  }
+
+  sortBtn(sort, key, label, justify = 'justify-center') {
+    const active = sort && sort.key === key;
+    const ind = active ? (sort.dir === 'asc' ? '▲' : '▼') : '↕';
+    return `<button type="button" onclick="app.sortStats('${key}')" title="Urutkan menurut ${this.attr(label)}" class="w-full flex items-center ${justify} gap-1 px-1.5 py-1.5 rounded-lg uppercase font-bold hover:bg-amber-100/80 ${active ? 'bg-amber-100 text-domino-black' : ''}"><span>${label}</span><span class="text-[8px] ${active ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">${ind}</span></button>`;
+  }
+
+  sortStats(key) {
+    const cur = this._statsSort;
+    const first = key === 'display_name' ? 'asc' : 'desc';
+    const second = first === 'asc' ? 'desc' : 'asc';
+    if (!cur || cur.key !== key) this._statsSort = { key, dir: first };
+    else if (cur.dir === first) this._statsSort = { key, dir: second };
+    else this._statsSort = null;
+    this.renderStats();
+  }
+
+  statsSortOptions(cols) {
+    const label = k => (k === 'display_name' ? 'Nama pemain' : k === 'worst' ? 'Worst Record' : k === 'performance_index' ? 'Indeks (PI)'
+      : (cols.abs.concat(cols.rate).find(c => c.key === k) || {}).label || k);
+    return [{ key: '', label: 'Peringkat awal' }, ...this.statsSortKeys(cols).map(k => ({ key: k, label: label(k) }))];
+  }
+
+  sortStatsSelect(key) {
+    this._statsSort = key ? { key, dir: key === 'display_name' ? 'asc' : 'desc' } : null;
+    this.renderStats();
+  }
+
+  sortStatsToggleDir() {
+    const cur = this._statsSort || { key: 'performance_index', dir: 'desc' };
+    this._statsSort = { key: cur.key, dir: cur.dir === 'asc' ? 'desc' : 'asc' };
+    this.renderStats();
   }
 
   // Kolom tabel Statistik mengikuti komponen perhitungan yang aktif di Pengaturan
