@@ -231,6 +231,7 @@ Data awal: jika tidak ada data, instalasi baru dimulai dengan data contoh `[DEMO
 - **Rekap di kartu sesi** (Input Skor) kini menampilkan jumlah **Ratus dan Ribu per pemain pada sesi itu**, misalnya "Andi: 4x Ratus" dan "Hendra: 5x Ribu" (Ratus dulu, terbanyak di depan, lalu Ribu), menggantikan rekap total kekalahan. Rekap Dom (menang) tetap ada sebagai bagian terpisah di bawahnya. Jumlah kalah tetap terlihat di tiap baris game dan di Statistik.
 - **Urutan kartu Dashboard** (satu kolom di HP; di layar lebar tiga baris berpasangan 5/7 dan 7/5): 1) MVP hari terakhir bermain, 2) Aktivitas Tempat Nongkrong, 3) Dominasi Klasemen, 4) Rekap Sesi Pertandingan Terakhir, 5) Rasio & Efisiensi Musim, 6) Musim Aktif. Kartu "Pertandingan Terakhir Meja" (tabel 5 game) sudah diganti.
 - **Rekap Sesi Pertandingan Terakhir**: memakai sesi terbaru di season aktif yang sudah punya minimal satu game (sesi kosong dilewati). Menampilkan nama sesi, lencana status, tanggal, lokasi, jumlah game, lalu jumlah **Ratus** dan **Ribu** per pemain dalam dua kelompok terpisah ("Andi: 4x Ratus", "Candra: 5x Ribu"). Tidak menampilkan kalah maupun Dom. Datanya memakai `sessionRatusRibuRecap()`, yang juga dipakai rekap di kartu sesi (Input Skor).
+- **Piagam hanya bisa dicetak setelah season berakhir** (`isSeasonLocked()`, yaitu status `finalized`). Selama season berjalan, tab Penghargaan menampilkan spanduk "Season belum berakhir" dan tiap penghargaan hanya punya tombol **Pratinjau Piagam** (ikon mata). Pratinjau membuka piagam dengan cap diagonal "PRATINJAU" (`.pg-watermark`) dan tanpa tombol Cetak/Simpan PDF. Setelah finalisasi (atau saat membuka season arsip yang sudah final), tombolnya menjadi **Cetak Piagam Digital** dan piagam resmi tanpa cap. Pembatasan ini ada di tampilan saja (mencetak halaman lewat peramban di mode pratinjau tetap membawa cap).
 
 ## 9. Struktur file
 
@@ -286,8 +287,8 @@ node scripts/smoke-test.mjs https://<REF>.supabase.co/functions/v1/api --origin 
 
 Perintah: `npm test` menjalankan semua suite pada dua target: `node` (server Node) dan `edge` (Edge Function dengan Supabase tiruan). Jumlah pemeriksaan pada uji terakhir (semua lulus):
 
-- Target node: `mvp` 34, `server` 77, `admin` 46, `sessions` 27, `initial-data` 5, `client-login` 60, `client-features` 132, `dashboard` 53, `modals` 93.
-- Target edge: `server` 74 (tiga uji khusus file statis dilewati), `admin` 46, `sessions` 27, `initial-data` 5, `client-login` 60, `client-features` 132, `dashboard` 53, `modals` 93, `keys` 15 (kunci Supabase format baru dan lama).
+- Target node: `mvp` 34, `server` 77, `admin` 46, `sessions` 27, `initial-data` 5, `client-login` 60, `client-features` 136, `dashboard` 53, `modals` 93.
+- Target edge: `server` 74 (tiga uji khusus file statis dilewati), `admin` 46, `sessions` 27, `initial-data` 5, `client-login` 60, `client-features` 136, `dashboard` 53, `modals` 93, `keys` 15 (kunci Supabase format baru dan lama).
 - Uji browser sungguhan di Chromium (`bash test/e2e-browser.sh`, butuh Python dan Playwright): 38 lulus pada skenario normal (tampilan dan API di dua alamat berbeda, dua "HP" saling melihat perubahan, pengesahan lintas perangkat, menu samping, pop-up, dashboard tanpa NaN) dan 3 lulus pada skenario CORS salah (browser memblokir dengan pesan jelas).
 - Uji asap terhadap deployment asli: 18 lulus.
 

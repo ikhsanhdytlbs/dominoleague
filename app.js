@@ -2614,6 +2614,9 @@ ${domAxis}
     const calc = this.getCalculations();
     const container = document.getElementById('view-awards');
     if (!container) return;
+    // Piagam hanya bisa dicetak setelah season berakhir (difinalisasi); sebelumnya hanya pratinjau (ikon mata)
+    const ended = this.isSeasonLocked();
+    const eye = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 
     container.innerHTML = `
       <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -2622,6 +2625,11 @@ ${domAxis}
           <p class="text-xs text-amber-800 font-medium mt-0.5">Dihitung otomatis sesuai kriteria matematis & persentil Domino League v1.0.</p>
         </div>
       </div>
+      ${ended ? '' : `
+      <div class="mb-5 flex items-start gap-3 p-3.5 rounded-2xl bg-sky-50 border border-sky-200 text-sky-900">
+        <span class="shrink-0 mt-0.5">${eye}</span>
+        <p class="text-xs font-medium leading-relaxed"><strong class="font-black">Season belum berakhir.</strong> Hasil di bawah masih sementara dan piagam hanya bisa dipratinjau. Cetak atau simpan PDF terbuka setelah season difinalisasi.</p>
+      </div>`}
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
         ${calc.awards.map(aw => `
@@ -2657,9 +2665,10 @@ ${domAxis}
             </div>
 
             ${aw.winners.length > 0 ? `
-              <button onclick="app.openPiagamModal('${aw.id}')" class="w-full py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-amber-950 font-black text-xs rounded-2xl shadow-sm transition flex items-center justify-center gap-1.5 active:scale-95 border border-amber-400">
+              ${ended ? '' : `<button onclick="app.openPiagamModal('${aw.id}')" aria-label="Pratinjau piagam ${this.attr(aw.title)}" class="w-full h-11 flex items-center justify-center gap-2 bg-white hover:bg-sky-50 text-sky-800 font-black text-xs rounded-2xl border border-sky-300 transition">${eye}<span>Pratinjau Piagam</span></button>`}
+              ${ended ? `<button onclick="app.openPiagamModal('${aw.id}')" class="w-full py-2.5 bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-amber-950 font-black text-xs rounded-2xl shadow-sm transition flex items-center justify-center gap-1.5 active:scale-95 border border-amber-400">
                 <span>📜</span> Cetak Piagam Digital
-              </button>
+              </button>` : ''}
             ` : ''}
           </div>
         `).join('')}
@@ -2751,18 +2760,20 @@ ${domAxis}
     const seqNo = String(idx + 1).padStart(3, '0');
     const nomor = this.esc(`${seqNo}/DL/${season ? season.season_id : 'SEASON'}/${year}`);
     const nameSize = name.length > 26 ? 'pg-name-s' : name.length > 17 ? 'pg-name-m' : '';
+    const preview = !this.isSeasonLocked(); // season belum berakhir: pratinjau saja, tanpa cetak
 
     const modalHtml = `
       <div class="modal-backdrop fixed inset-0 bg-black/60 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto">
         <div class="cert-modal bg-white rounded-[28px] w-full p-4 sm:p-6 shadow-2xl border border-domino-border">
           <div class="flex items-center justify-between pb-3 border-b border-amber-100 mb-4">
-            <h3 class="text-base font-black text-domino-black">Piagam Digital Resmi</h3>
+            <h3 class="text-base font-black text-domino-black">${preview ? 'Pratinjau Piagam' : 'Piagam Digital Resmi'}</h3>
             <button data-close-modal class="w-9 h-9 text-slate-400 hover:text-domino-black text-2xl leading-none" aria-label="Tutup">&times;</button>
           </div>
 
-          <p class="sm:hidden text-[11px] text-amber-800 mb-2">Pratinjau diperkecil agar muat di layar. Tekan Cetak / Simpan PDF untuk ukuran penuh (A4 lanskap).</p>
+          <p class="sm:hidden text-[11px] text-amber-800 mb-2">${preview ? 'Pratinjau diperkecil agar muat di layar.' : 'Pratinjau diperkecil agar muat di layar. Tekan Cetak / Simpan PDF untuk ukuran penuh (A4 lanskap).'}</p>
           <div class="cert-scroll">
             <div id="printable-piagam">
+              ${preview ? '<div class="pg-watermark" aria-hidden="true">PRATINJAU</div>' : ''}
               <div class="pg-red"></div>
               <div class="pg-panel"></div>
               <div class="pg-frame">${this.piagamCornerSvg().replace('class="pg-corner"', 'class="pg-corner tl"')}${this.piagamCornerSvg().replace('class="pg-corner"', 'class="pg-corner tr"')}${this.piagamCornerSvg().replace('class="pg-corner"', 'class="pg-corner bl"')}${this.piagamCornerSvg().replace('class="pg-corner"', 'class="pg-corner br"')}</div>
@@ -2793,12 +2804,12 @@ ${domAxis}
           </div>
 
           <div class="mt-6 flex flex-wrap justify-between items-center gap-3 pt-3 border-t border-amber-100">
-            <span class="text-xs text-amber-800">Siap cetak atau simpan ke PDF (kertas A4 lanskap).</span>
+            <span class="text-xs text-amber-800">${preview ? 'Season belum berakhir: ini baru pratinjau. Cetak atau simpan PDF terbuka setelah season difinalisasi.' : 'Siap cetak atau simpan ke PDF (kertas A4 lanskap).'}</span>
             <div class="flex gap-2">
               <button type="button" data-close-modal class="px-4 py-2 text-xs font-bold text-slate-500">Tutup</button>
-              <button onclick="window.print()" class="px-5 py-2.5 bg-domino-red hover:bg-domino-redHover text-white font-black text-xs rounded-xl shadow transition">
+              ${preview ? '' : `<button onclick="window.print()" class="px-5 py-2.5 bg-domino-red hover:bg-domino-redHover text-white font-black text-xs rounded-xl shadow transition">
                 🖨️ Cetak / Simpan PDF
-              </button>
+              </button>`}
             </div>
           </div>
         </div>

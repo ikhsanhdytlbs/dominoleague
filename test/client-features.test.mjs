@@ -381,6 +381,21 @@ app.askFinal = askedBefore2; app.closeModal();
   app.state.sessions = origSessions; app.renderInputGame();
 }
 
+// ---- piagam hanya bisa dicetak setelah season berakhir; sebelumnya hanya pratinjau (ikon mata) ----
+{
+  const cur = app.state.seasons.find(x => x.season_id === app.state.current_season_id), keepStatus = cur.status;
+  const awId = app.getCalculations().awards.find(a => a.winners.length).id;
+  cur.status = 'active'; app.renderAwards(); let ah = els['view-awards'].innerHTML;
+  t('season berjalan: tombol Pratinjau (ikon mata), tanpa tombol Cetak', ah.includes('Pratinjau Piagam') && ah.includes('<circle cx="12" cy="12" r="3"/>') && !ah.includes('Cetak Piagam Digital') && ah.includes('Season belum berakhir'));
+  app.closeModal(); app.openPiagamModal(awId); let pm = modal();
+  t('pratinjau: judul Pratinjau, cap PRATINJAU di piagam, tidak ada tombol cetak', pm.includes('Pratinjau Piagam') && pm.includes('pg-watermark') && pm.includes('PRATINJAU') && !pm.includes('window.print()') && pm.includes('Season belum berakhir') && pm.includes('PIAGAM PENGHARGAAN'));
+  cur.status = 'finalized'; app.renderAwards(); ah = els['view-awards'].innerHTML;
+  t('season berakhir: tombol Cetak Piagam Digital, tanpa pratinjau dan peringatan', ah.includes('Cetak Piagam Digital') && !ah.includes('Pratinjau Piagam') && !ah.includes('Season belum berakhir'));
+  app.closeModal(); app.openPiagamModal(awId); pm = modal();
+  t('piagam resmi: ada tombol Cetak/Simpan PDF dan tanpa cap pratinjau', pm.includes('Piagam Digital Resmi') && pm.includes('window.print()') && !pm.includes('pg-watermark'));
+  cur.status = keepStatus; app.closeModal(); app.renderAwards();
+}
+
 // ---- Piagam Penghargaan (bukan lagi "sertifikat") ----
 {
   const calcNow = app.getCalculations(); const aw = calcNow.awards.find(a => a.winners.length);

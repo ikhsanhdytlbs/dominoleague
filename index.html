@@ -125,6 +125,7 @@
     .cert-scroll { overflow-x: auto; border-radius: .75rem; -webkit-overflow-scrolling: touch; }
     .modal-backdrop > div.cert-modal { max-width: min(100%, 60rem); }
     #printable-piagam { container-type: inline-size; position: relative; width: 100%; aspect-ratio: 297 / 210; overflow: hidden; background: #b71c1c; color: #1c1917; font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .pg-watermark { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; transform: rotate(-24deg); font-size: 12cqw; font-weight: 800; letter-spacing: .18em; color: rgba(185, 28, 28, .16); pointer-events: none; user-select: none; }
     .pg-red { position: absolute; inset: 0; background: repeating-linear-gradient(118deg, rgba(255,255,255,.05) 0 .25cqw, transparent .25cqw 1.1cqw), radial-gradient(circle at 25% 15%, #d32f2f, #a91818 72%); }
     .pg-panel { position: absolute; inset: 4cqw; background: radial-gradient(ellipse at 18% 92%, #ececec 0, transparent 52%), radial-gradient(ellipse at 88% 22%, #f2f2f2 0, transparent 48%), #fff; }
     .pg-frame { position: absolute; inset: 5.8cqw; border: .3cqw solid #d4a83c; }
