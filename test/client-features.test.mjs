@@ -214,7 +214,7 @@ app.askFinal = askedBefore2; app.closeModal();
   t('HP: jendela (modal) tidak melebihi layar dan bisa digulir', idx.includes('.modal-backdrop { overflow-y: auto') && idx.includes('max-width: min(100%, 32rem)') && idx.includes('safe-area-inset-bottom'));
   t('HP: kolom isian 16px agar iPhone tidak memperbesar layar', idx.includes('font-size: 16px !important'));
   const appSrc = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
-  t('HP: tabel besar punya versi kartu (dashboard dan statistik)', appSrc.includes('md:hidden divide-y') && appSrc.includes('hidden md:block overflow-x-auto') && appSrc.includes("'md:hidden space-y-3'") && appSrc.includes("'hidden md:block'"));
+  t('HP: tabel Statistik punya versi kartu', appSrc.includes("'md:hidden space-y-3'") && appSrc.includes("'hidden md:block'"));
   t('semua pesan memakai notifikasi kartu (tidak ada alert langsung selain cadangan)', (appSrc.match(/(^|[^.\w])alert\(/g) || []).length === 1);
 }
 
@@ -310,6 +310,64 @@ app.askFinal = askedBefore2; app.closeModal();
   t('Satu-satu: kartu tampil, tabel hanya untuk layar lebar, pilihan Urutkan tampil', app.statsView() === 'cards' && h.includes('md:hidden space-y-3') && /hidden md:block bg-white rounded-\[26px\]/.test(h) && h.includes('md:hidden flex items-center gap-2 mb-3') && h.includes('aria-pressed="true" class="flex-1 h-10 rounded-xl text-xs font-black transition bg-domino-black text-white shadow">🃏 Satu-satu') && !h.includes('Geser tabel ke kanan'));
   t('pilihan tampilan diingat (disimpan di peramban)', (() => { try { return localStorage.getItem('domino_stats_view') === 'cards'; } catch (e) { return true; } })());
   app.setStatsView('table'); t('kembali ke Tabel', app.statsView() === 'table' && !/<div class="hidden md:block bg-white rounded-\[26px\]/.test(els['view-stats'].innerHTML));
+}
+
+// ---- rekap sesi: jumlah Ratus dan Ribu per pemain ----
+{
+  const sid = app.state.current_season_id, keep = { s: app.state.sessions, m: app.state.matches, le: app.state.loss_events, se: app.state.special_events };
+  app.state.sessions = [...keep.s, { session_id: 'SES950', season_id: sid, session_date: '2099-01-01', session_label: 'Uji Rekap', location: '', status: 'active', notes: '' }];
+  const mk4 = id => ({ match_id: id, session_id: 'SES950', season_id: sid, players: ['PL01', 'PL02', 'PL03', 'PL04'], played_at: '2099-01-01 20:00', notes: '' });
+  app.state.matches = [...keep.m, mk4('M950'), mk4('M951')];
+  app.state.loss_events = [...keep.le, { loss_id: 'L950', match_id: 'M950', player_id: 'PL01', loss_count: 2 }];
+  app.state.special_events = [...keep.se,
+    { event_id: 'E950', match_id: 'M950', player_id: 'PL01', event_type: 'S100', quantity: 3 },
+    { event_id: 'E951', match_id: 'M951', player_id: 'PL01', event_type: 'S100', quantity: 1 },
+    { event_id: 'E952', match_id: 'M950', player_id: 'PL03', event_type: 'S1000', quantity: 5 },
+    { event_id: 'E953', match_id: 'M951', player_id: 'PL02', event_type: 'S100', quantity: 2 },
+    { event_id: 'E954', match_id: 'M951', player_id: 'PL02', event_type: 'DOM', quantity: 2 }];
+  app.state.current_tab = 'input-game'; app.renderInputGame();
+  const rh = els['view-input-game'].innerHTML.replace(/\s+/g, ' ');
+  t('rekap sesi menampilkan Ratus per pemain dijumlah (Andi 4x Ratus)', rh.includes('Rekap Ratus &amp; Ribu di Sesi Ini') && /<strong[^>]*>Andi:<\/strong> 4x Ratus/.test(rh), rh.slice(0, 200));
+  t('rekap sesi menampilkan Ribu per pemain (Candra 5x Ribu)', /<strong[^>]*>Candra:<\/strong> 5x Ribu/.test(rh));
+  t('rekap: Ratus lebih dulu dan terbanyak di depan, lalu Ribu', rh.indexOf('4x Ratus') < rh.indexOf('2x Ratus') && rh.indexOf('2x Ratus') < rh.indexOf('5x Ribu'));
+  t('rekap kekalahan lama sudah diganti, Dom tidak tercampur', !rh.includes('Rekap Total Kekalahan') && !/Dedi:<\/strong> \d+x (Ratus|Ribu)/.test(rh) && rh.includes('Rekap Dom (Menang) di Sesi Ini'));
+  app.state.special_events = keep.se.slice(); app.renderInputGame();
+  t('sesi tanpa Ratus/Ribu: pesan jelas', els['view-input-game'].innerHTML.includes('Belum ada Ratus atau Ribu di sesi ini.'));
+  app.state.sessions = keep.s; app.state.matches = keep.m; app.state.loss_events = keep.le; app.state.special_events = keep.se; app.renderInputGame();
+}
+
+// ---- Dashboard: urutan kartu dan rekap sesi terakhir (Ratus dan Ribu terpisah, tanpa kalah) ----
+{
+  const sid = app.state.current_season_id, keep = { s: app.state.sessions, m: app.state.matches, le: app.state.loss_events, se: app.state.special_events };
+  const mk4 = (id, sess) => ({ match_id: id, session_id: sess, season_id: sid, players: ['PL01', 'PL02', 'PL03', 'PL04'], played_at: '2099-02-01 20:00', notes: '' });
+  app.state.sessions = [...keep.s,
+    { session_id: 'SES960', season_id: sid, session_date: '2099-01-01', session_label: 'Sesi Lama Uji', location: 'Lama', status: 'closed', notes: '' },
+    { session_id: 'SES961', season_id: sid, session_date: '2099-02-01', session_label: 'Sesi Terbaru Uji', location: 'Warkop Uji', status: 'closed', notes: '' },
+    { session_id: 'SES962', season_id: sid, session_date: '2099-03-01', session_label: 'Sesi Kosong Tanpa Game', location: '', status: 'active', notes: '' }];
+  app.state.matches = [...keep.m, mk4('M960', 'SES960'), mk4('M961', 'SES961'), mk4('M962', 'SES961')];
+  app.state.loss_events = [...keep.le, { loss_id: 'L960', match_id: 'M961', player_id: 'PL01', loss_count: 7 }];
+  app.state.special_events = [...keep.se,
+    { event_id: 'E960', match_id: 'M960', player_id: 'PL04', event_type: 'S100', quantity: 9 },
+    { event_id: 'E961', match_id: 'M961', player_id: 'PL01', event_type: 'S100', quantity: 3 },
+    { event_id: 'E962', match_id: 'M962', player_id: 'PL01', event_type: 'S100', quantity: 1 },
+    { event_id: 'E963', match_id: 'M961', player_id: 'PL03', event_type: 'S1000', quantity: 5 },
+    { event_id: 'E964', match_id: 'M962', player_id: 'PL02', event_type: 'DOM', quantity: 4 }];
+  app.state.current_tab = 'dashboard'; app.renderDashboard();
+  const dh = els['view-dashboard'].innerHTML.replace(/<!--[\s\S]*?-->/g, '');
+  const pos = ['MVP', 'Aktivitas Tempat Nongkrong', 'Dominasi Klasemen', 'Rekap Sesi Pertandingan Terakhir', 'Rasio &amp; Efisiensi Musim', 'Musim Aktif'].map(k => dh.indexOf(k));
+  const pos2 = ['MVP', 'Aktivitas Tempat Nongkrong', 'Dominasi Klasemen', 'Rekap Sesi Pertandingan Terakhir', 'Rasio & Efisiensi Musim', 'Musim Aktif'].map(k => dh.indexOf(k));
+  const p3 = pos.map((v, i) => (v >= 0 ? v : pos2[i]));
+  t('Dashboard: urutan MVP, Aktivitas, Dominasi, Rekap Sesi Terakhir, Rasio, Musim Aktif', p3.every(v => v >= 0) && p3.every((v, i) => i === 0 || v > p3[i - 1]), p3);
+  const card = dh.slice(dh.indexOf('Rekap Sesi Pertandingan Terakhir'), p3[4]).replace(/\s+/g, ' ');
+  t('rekap terakhir: memakai sesi terbaru yang punya game (bukan sesi kosong atau yang lama)', card.includes('Sesi Terbaru Uji') && card.includes('Warkop Uji') && card.includes('2 game') && !card.includes('Sesi Lama Uji') && !card.includes('Sesi Kosong'), card.slice(0, 300));
+  t('rekap terakhir: Ratus dijumlah per pemain dan dipisah dari Ribu', /<strong[^>]*>Andi:<\/strong> 4x Ratus/.test(card) && /<strong[^>]*>Candra:<\/strong> 5x Ribu/.test(card) && card.indexOf('4x Ratus') < card.indexOf('>Ribu</p>') && card.indexOf('>Ribu</p>') < card.indexOf('5x Ribu'), card.slice(0, 600));
+  t('rekap terakhir: tanpa jumlah kalah, tanpa Dom, tanpa data sesi lain', !/kalah/i.test(card) && !/Dom/.test(card.replace(/Domino/g, '')) && !card.includes('9x'));
+  t('kartu pertandingan terakhir lama dan peringatan 4 pemain sudah dihapus', !dh.includes('Pertandingan Terakhir Meja') && !dh.includes('Satu game diikuti'));
+  app.state.sessions = [...keep.s]; app.state.matches = [...keep.m]; app.state.special_events = [...keep.se]; app.state.loss_events = [...keep.le];
+  app.state.matches = []; app.renderDashboard();
+  const emptyCard = els['view-dashboard'].innerHTML;
+  t('tanpa sesi bergame: pesan jelas dan Ratus/Ribu kosong', emptyCard.includes('Belum ada sesi dengan pertandingan.') && emptyCard.includes('Belum ada Ratus di sesi ini.') && emptyCard.includes('Belum ada Ribu di sesi ini.'));
+  app.state.sessions = keep.s; app.state.matches = keep.m; app.state.loss_events = keep.le; app.state.special_events = keep.se; app.renderDashboard();
 }
 
 // ---- sesi terbaru di atas (Input Skor) ----

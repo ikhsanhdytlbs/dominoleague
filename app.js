@@ -1276,12 +1276,23 @@ class DominoLeagueApp {
       piOn.loss && { label: 'Loss Rate', tx: 'text-amber-700', ring: 'text-amber-500', key: 'loss_rate' }
     ].filter(Boolean).map(c => { const v = avgOf(c.key); return { ...c, dash: ringVal(v).toFixed(0), text: ringLabel(v) }; });
 
-    const recentMatches = [...calc.seasonMatches].reverse().slice(0, 5);
+    // Sesi terakhir yang punya pertandingan (terbaru menurut tanggal, lalu nomor sesi)
+    const lastSession = this.state.sessions.filter(x => x.season_id === this.state.current_season_id)
+      .sort((a, b) => String(b.session_date || '').localeCompare(String(a.session_date || '')) || String(b.session_id).localeCompare(String(a.session_id), 'id', { numeric: true }))
+      .find(x => this.state.matches.some(m => m.session_id === x.session_id)) || null;
+    const lastSessionMatchIds = new Set(lastSession ? this.state.matches.filter(m => m.session_id === lastSession.session_id).map(m => m.match_id) : []);
+    const lastSessionMatchCount = lastSessionMatchIds.size;
+    const lastRecap = this.sessionRatusRibuRecap(lastSessionMatchIds);
 
     container.innerHTML = `
-      <!-- GRID ROW 1: Bar Chart (Aktivitas Sesi) + Wave Chart (Dominasi Performa) -->
+      <!-- Urutan: MVP, Aktivitas, Dominasi, Rekap Sesi Terakhir, Rasio & Efisiensi, Musim Aktif -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        
+
+        <!-- MVP HARI TERAKHIR BERMAIN -->
+        <div class="lg:col-span-5 grid">
+          ${this.mvpCardHtml()}
+        </div>
+
         <!-- CARD 1: AKTIVITAS (batang per tempat nongkrong; jumlahnya mengikuti data) -->
         <div class="lg:col-span-7 bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border flex flex-col justify-between">
           <div class="flex items-center justify-between mb-6">
@@ -1319,7 +1330,7 @@ class DominoLeagueApp {
         </div>
 
         <!-- CARD 2: DOMINASI KLASEMEN (murni dari data) -->
-        <div class="lg:col-span-5 bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border flex flex-col justify-between">
+        <div class="lg:col-span-7 bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border flex flex-col justify-between">
           <div>
             <span class="text-[10px] font-black text-amber-800 uppercase tracking-widest block">Dominasi Klasemen</span>
             <div class="mt-2 flex items-center gap-2.5 min-w-0">
@@ -1348,149 +1359,63 @@ ${domChart}
 ${domAxis}
         </div>
 
-      </div>
+        <!-- CARD 3: REKAP SESI PERTANDINGAN TERAKHIR (jumlah Ratus dan Ribu per pemain; tanpa kalah) -->
+        <div class="lg:col-span-5 bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border flex flex-col">
+          <div class="mb-4">
+            <h3 class="text-lg font-black text-domino-black tracking-tight">Rekap Sesi Pertandingan Terakhir</h3>
+            ${lastSession ? `
+              <p class="mt-1.5 text-sm font-black text-domino-black break-words">${this.esc(lastSession.session_label || lastSession.session_id)}</p>
+              <div class="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                <span class="inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] font-black px-2.5 py-1 rounded-full ${lastSession.status === 'active' ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-slate-100 text-slate-500 border border-slate-200'}">${lastSession.status === 'active' ? '<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true"></span>AKTIF' : 'DITUTUP'}</span>
+                <span class="text-xs text-amber-800/80 font-medium">${this.esc(lastSession.session_date)}${lastSession.location ? ' · 📍 ' + this.esc(lastSession.location) : ''} · ${lastSessionMatchCount} game</span>
+              </div>` : '<p class="text-xs text-amber-800 mt-1">Belum ada sesi dengan pertandingan.</p>'}
+          </div>
 
-      <!-- GRID ROW 2: Table + Right Widgets -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        
-        <!-- CARD 3: PERTANDINGAN TERAKHIR (Table) -->
-        <div class="lg:col-span-7 bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border flex flex-col justify-between">
-          <div>
-            <div class="mb-5">
-              <h3 class="font-black text-lg text-domino-black tracking-tight">Pertandingan Terakhir Meja</h3>
-              <p class="text-xs text-amber-800/80 mt-0.5">${totalGames} pertandingan resmi tersimpan</p>
+          <div class="space-y-4">
+            <div>
+              <p class="text-[11px] font-black text-amber-800 uppercase tracking-wider mb-2">Ratus</p>
+              <div class="flex flex-wrap gap-2">${lastRecap.ratus.length ? lastRecap.ratus.join('') : '<span class="text-xs text-amber-800 italic">Belum ada Ratus di sesi ini.</span>'}</div>
             </div>
-
-            <!-- Daftar kartu (HP) -->
-            <div class="md:hidden divide-y divide-amber-100">
-              ${recentMatches.length > 0 ? recentMatches.map(m => {
-                const ml = this.state.loss_events.filter(le => le.match_id === m.match_id);
-                const ms = this.state.special_events.filter(se => se.match_id === m.match_id);
-                const names = m.players.map(pId => { const pl = this.state.players.find(x => x.player_id === pId); return pl ? pl.display_name : pId; });
-                return `
-                <div class="py-3">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="font-black text-domino-black font-mono text-xs">${m.match_id}</span>
-                    <span class="text-[11px] text-slate-400 font-semibold">${m.played_at ? this.esc(m.played_at.split(' ')[0]) : 'Selesai'}</span>
-                  </div>
-                  <p class="mt-1 text-[13px] font-bold text-domino-black leading-snug break-words">${this.esc(names.join(', '))}</p>
-                  <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-50 text-domino-red border border-rose-200">${ml.reduce((a, b) => a + Number(b.loss_count), 0)} kalah</span>
-                    ${ms.some(e => e.event_type !== 'DOM') ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-sky-100 text-domino-blue border border-sky-200">${ms.filter(e => e.event_type !== 'DOM').reduce((a, b) => a + Number(b.quantity), 0)} Ratus / Ribu</span>` : ''}
-                    ${ms.some(e => e.event_type === 'DOM') ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200">${ms.filter(e => e.event_type === 'DOM').reduce((a, b) => a + Number(b.quantity), 0)} Dom</span>` : ''}
-                  </div>
-                </div>`;
-              }).join('') : '<p class="py-6 text-center text-slate-400 text-xs font-medium">Belum ada pertandingan dicatat.</p>'}
-            </div>
-
-            <!-- Table (layar lebar) -->
-            <div class="hidden md:block overflow-x-auto">
-              <table class="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr class="text-amber-900/70 font-black text-[11px] border-b border-amber-100 uppercase tracking-wider">
-                    <th class="py-2.5 px-3">
-                      <span class="w-3.5 h-3.5 rounded-full bg-domino-red inline-block"></span>
-                    </th>
-                    <th class="py-2.5 px-3">Match</th>
-                    <th class="py-2.5 px-3">4 Pemain di Meja</th>
-                    <th class="py-2.5 px-3 text-center">Status</th>
-                    <th class="py-2.5 px-3 text-center">Hasil</th>
-                    <th class="py-2.5 px-3 text-right">Waktu</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-amber-50/80 text-slate-700 font-semibold">
-                  ${recentMatches.length > 0 ? recentMatches.map(m => {
-                    const matchLosses = this.state.loss_events.filter(le => le.match_id === m.match_id);
-                    const matchSpecial = this.state.special_events.filter(se => se.match_id === m.match_id && se.event_type !== 'DOM');
-                    const hasSpecial = matchSpecial.length > 0;
-                    const pNames = m.players.map(pId => {
-                      const p = this.state.players.find(pl => pl.player_id === pId);
-                      return p ? p.display_name : pId;
-                    });
-
-                    return `
-                      <tr class="hover:bg-amber-50/50 transition">
-                        <td class="py-3 px-3">
-                          <span class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>
-                        </td>
-                        <td class="py-3 px-3 font-black text-domino-black font-mono">
-                          ${m.match_id}
-                        </td>
-                        <td class="py-3 px-3">
-                          <div class="flex items-center gap-2">
-                            <div class="w-6 h-6 rounded-md bg-domino-yellow border border-amber-400 text-domino-red font-black text-[10px] flex items-center justify-center shrink-0 shadow-sm">
-                              ${pNames[0].substring(0, 1)}
-                            </div>
-                            <span class="font-bold text-domino-black truncate max-w-[140px]">${pNames.join(', ')}</span>
-                          </div>
-                        </td>
-                        <td class="py-3 px-3 text-center">
-                          ${hasSpecial ? `
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black bg-sky-100 text-domino-blue border border-sky-200">
-                              Ratus / Ribu
-                            </span>
-                          ` : `
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300">
-                              Selesai
-                            </span>
-                          `}
-                        </td>
-                        <td class="py-3 px-3 text-center">
-                          <span class="text-[11px] font-black text-domino-red">
-                            ${matchLosses.reduce((a, b) => a + Number(b.loss_count), 0)} kalah
-                            ${hasSpecial ? ` • <span class="text-domino-blue font-bold">${matchSpecial.reduce((a, b) => a + Number(b.quantity), 0)} S-Event</span>` : ''}
-                          </span>
-                        </td>
-                        <td class="py-3 px-3 text-right text-slate-400 text-[11px] whitespace-nowrap">
-                          ${m.played_at ? m.played_at.split(' ')[0] : 'Selesai'}
-                        </td>
-                      </tr>
-                    `;
-                  }).join('') : `
-                    <tr><td colspan="6" class="py-6 text-center text-slate-400 font-medium">Belum ada pertandingan dicatat.</td></tr>
-                  `}
-                </tbody>
-              </table>
+            <div>
+              <p class="text-[11px] font-black text-domino-blue uppercase tracking-wider mb-2">Ribu</p>
+              <div class="flex flex-wrap gap-2">${lastRecap.ribu.length ? lastRecap.ribu.join('') : '<span class="text-xs text-amber-800 italic">Belum ada Ribu di sesi ini.</span>'}</div>
             </div>
           </div>
 
-          <div class="mt-4 pt-3 border-t border-amber-100 flex items-center justify-between text-xs text-amber-800">
-            <span>Satu game diikuti 4 sampai 8 pemain berbeda.</span>
-            <button onclick="app.switchTab('stats')" class="text-domino-red hover:text-red-800 font-black flex items-center gap-1">
-              Lihat Klasemen Lengkap &rarr;
-            </button>
+          <div class="mt-auto pt-4">
+            <div class="pt-3 border-t border-amber-100 flex items-center justify-between text-xs text-amber-800">
+              <span>${totalGames} pertandingan musim ini</span>
+              <button onclick="app.switchTab('input-game')" class="text-domino-red hover:text-red-800 font-black flex items-center gap-1">Lihat Semua Sesi &rarr;</button>
+            </div>
           </div>
         </div>
 
-        <!-- RIGHT COLUMN: Progress Circulars + Split Bottom Cards -->
-        <div class="lg:col-span-5 space-y-5">
-          
+        <div class="lg:col-span-7 grid">
           <!-- CARD 4: PROGRESS CIRCULAR DONUTS (Domino Red, ACBC Blue, Domino Gold) -->
-          <div class="bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border">
-            <div class="flex items-center justify-between mb-5">
-              <h3 class="font-black text-base text-domino-black tracking-tight">Rasio & Efisiensi Musim</h3>
-              <span class="text-amber-800 font-black text-sm tracking-widest cursor-pointer">•••</span>
-            </div>
-
-            <!-- Cincin rasio: hanya komponen yang aktif di Pengaturan -->
-            <div class="grid gap-2 text-center" style="grid-template-columns: repeat(${ringComps.length}, minmax(0, 1fr))">
-              ${ringComps.map(c => `
-              <div class="flex flex-col items-center">
-                <div class="relative w-16 h-16 flex items-center justify-center">
-                  <svg class="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
-                    <path class="text-amber-100" stroke-width="3.5" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
-                    <path class="${c.ring}" stroke-width="3.5" stroke-dasharray="${c.dash}, 100" stroke-linecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
-                  </svg>
-                  <span class="absolute font-black text-xs text-domino-black">${c.text}</span>
-                </div>
-                <span class="text-[11px] font-black ${c.tx} mt-2">${c.label}</span>
-              </div>`).join('')}
-            </div>
+        <div class="bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border">
+          <div class="flex items-center justify-between mb-5">
+            <h3 class="font-black text-base text-domino-black tracking-tight">Rasio & Efisiensi Musim</h3>
+            <span class="text-amber-800 font-black text-sm tracking-widest cursor-pointer">•••</span>
           </div>
 
-          <!-- SPLIT BOTTOM CARDS: Dark Card + MVP Card -->
-          <div class="grid grid-cols-1 min-[460px]:grid-cols-2 gap-4">
-            
+          <!-- Cincin rasio: hanya komponen yang aktif di Pengaturan -->
+          <div class="grid gap-2 text-center" style="grid-template-columns: repeat(${ringComps.length}, minmax(0, 1fr))">
+            ${ringComps.map(c => `
+            <div class="flex flex-col items-center">
+              <div class="relative w-16 h-16 flex items-center justify-center">
+                <svg class="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+                  <path class="text-amber-100" stroke-width="3.5" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                  <path class="${c.ring}" stroke-width="3.5" stroke-dasharray="${c.dash}, 100" stroke-linecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                </svg>
+                <span class="absolute font-black text-xs text-domino-black">${c.text}</span>
+              </div>
+              <span class="text-[11px] font-black ${c.tx} mt-2">${c.label}</span>
+            </div>`).join('')}
+          </div>
+        </div>
+        </div>
+
+        <div class="lg:col-span-5 grid">
             <!-- CARD 5: DARK CARD (Charcoal Black ala Kartu Domino) -->
             <div class="bg-domino-black text-white rounded-[24px] p-4 sm:p-5 shadow-lg flex flex-col justify-between relative overflow-hidden border border-stone-800">
               <div class="flex items-center justify-between mb-3">
@@ -1520,11 +1445,6 @@ ${domAxis}
                 <span class="text-domino-yellow font-bold">100% Valid</span>
               </div>
             </div>
-
-            ${this.mvpCardHtml()}
-
-          </div>
-
         </div>
 
       </div>
@@ -1602,12 +1522,9 @@ ${domAxis}
             const sMatchIds = new Set(sMatches.map(m => m.match_id));
             
             // Rekap total kalah pemain di sesi ini
-            const sessionPlayerLoss = {};
-            this.state.loss_events.forEach(le => {
-              if (sMatchIds.has(le.match_id)) {
-                sessionPlayerLoss[le.player_id] = (sessionPlayerLoss[le.player_id] || 0) + (Number(le.loss_count) || 0);
-              }
-            });
+            // Rekap Ratus dan Ribu per pemain pada sesi ini
+            const recapRR = this.sessionRatusRibuRecap(sMatchIds);
+            const sessionRecap = [...recapRR.ratus, ...recapRR.ribu];
 
             // Rekap Dom (menang) per pemain pada sesi ini
             const sessionPlayerDom = {};
@@ -1667,19 +1584,14 @@ ${domAxis}
                 <div class="bg-domino-yellowLight p-4 rounded-2xl border border-amber-200/90 mb-4">
                   <div class="flex items-center justify-between mb-2">
                     <p class="text-[11px] font-black text-amber-900 uppercase tracking-wider">
-                      Rekap Total Kekalahan Pemain di Sesi Ini:
+                      Rekap Ratus &amp; Ribu di Sesi Ini:
                     </p>
                     <span class="text-xs font-black text-amber-950">${sMatches.length} Game Dimainkan</span>
                   </div>
                   <div class="flex flex-wrap gap-2">
-                    ${Object.keys(sessionPlayerLoss).length > 0 ? Object.entries(sessionPlayerLoss).map(([pId, count]) => {
-                      const p = this.state.players.find(pl => pl.player_id === pId) || { display_name: pId };
-                      return `
-                        <span class="inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-black bg-white text-domino-red border border-amber-300 shadow-sm">
-                          <strong class="mr-1.5 text-domino-black">${p.display_name}:</strong> ${count} kalah
-                        </span>
-                      `;
-                    }).join('') : '<span class="text-xs text-amber-800 italic">Belum ada game yang dicatat di sesi ini. Klik tombol merah di atas untuk input skor!</span>'}
+                    ${sessionRecap.length > 0 ? sessionRecap.join('')
+                      : sMatches.length > 0 ? '<span class="text-xs text-amber-800 italic">Belum ada Ratus atau Ribu di sesi ini.</span>'
+                      : '<span class="text-xs text-amber-800 italic">Belum ada game yang dicatat di sesi ini. Klik tombol merah di atas untuk input skor!</span>'}
                   </div>
                   ${Object.keys(sessionPlayerDom).length > 0 ? `
                   <p class="text-[11px] font-black text-emerald-800 uppercase tracking-wider mt-3 mb-2">Rekap Dom (Menang) di Sesi Ini:</p>
@@ -2227,7 +2139,7 @@ ${domAxis}
                 <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">MVP</span>
               </div>
               <p class="text-[10px] text-amber-800 font-semibold">Belum ada game di season ini</p>
-              <div class="flex justify-center -my-1">${this.mascotSvg('idle')}</div>
+              <div class="flex justify-center mt-3 -mb-1">${this.mascotSvg('idle')}</div>
               <p class="text-center text-[11px] font-bold text-amber-900">Mulai input skor, MVP muncul setelah ada game.</p>
             </div>`;
     }
@@ -2246,7 +2158,7 @@ ${domAxis}
                 <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-domino-yellow text-amber-950 border border-amber-400">👑 MVP</span>
               </div>
               <p class="text-[10px] text-amber-800 font-semibold">${this.esc(sub)}</p>
-              <div class="flex justify-center -my-1">${this.mascotSvg('cheer')}</div>
+              <div class="flex justify-center mt-3 -mb-1">${this.mascotSvg('cheer')}</div>
               <div class="text-center">
                 <p class="text-xl font-black text-domino-black leading-tight truncate" title="${this.attr(mvp.display_name)}">${this.esc(mvp.display_name)}</p>
                 <p class="text-[11px] font-bold text-amber-800">${score}</p>
@@ -2767,6 +2679,21 @@ ${domAxis}
       most_consistent: '🛡️'
     };
     return map[id] || '🏆';
+  }
+
+  // Rekap Ratus dan Ribu per pemain untuk sekumpulan game (satu sesi): { ratus: [html...], ribu: [html...] }
+  sessionRatusRibuRecap(matchIds) {
+    const s100 = {}, s1000 = {};
+    this.state.special_events.forEach(se => {
+      if (!matchIds.has(se.match_id)) return;
+      const map = se.event_type === 'S100' ? s100 : se.event_type === 'S1000' ? s1000 : null;
+      if (map) map[se.player_id] = (map[se.player_id] || 0) + (Number(se.quantity) || 0);
+    });
+    const chips = (map, label, cls) => Object.entries(map).filter(([, n]) => n > 0).sort((x, y) => y[1] - x[1]).map(([pId, count]) => {
+      const pl = this.state.players.find(x => x.player_id === pId) || { display_name: pId };
+      return `<span class="inline-flex items-center px-3 py-1.5 rounded-xl text-xs font-black bg-white ${cls} shadow-sm"><strong class="mr-1.5 text-domino-black">${this.esc(pl.display_name)}:</strong> ${count}x ${label}</span>`;
+    });
+    return { ratus: chips(s100, 'Ratus', 'text-amber-700 border border-amber-300'), ribu: chips(s1000, 'Ribu', 'text-domino-blue border border-sky-300') };
   }
 
   // Hiasan sudut piagam (pojok kiri atas; tiga pojok lain dibalik lewat CSS). Titik (0,0) = sudut bingkai emas.

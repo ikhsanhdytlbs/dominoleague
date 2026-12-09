@@ -228,6 +228,9 @@ Data awal: jika tidak ada data, instalasi baru dimulai dengan data contoh `[DEMO
 - **Tampilan Statistik di HP** punya dua pilihan (tombol "📊 Tabel" dan "🃏 Satu-satu" di atas daftar, hanya tampil di HP): **Tabel** adalah bawaan, sama dengan tabel layar lebar dan bisa digeser ke samping dengan kolom Pemain menempel di kiri (`sticky`); **Satu-satu** adalah kartu per pemain dengan pilihan Urutkan. Pilihan diingat di peramban (`localStorage` kunci `domino_stats_view`, lewat `statsView()` dan `setStatsView()`). Layar lebar selalu memakai tabel.
 - **Input Skor: sesi terbaru di paling atas** (urut tanggal sesi menurun, lalu nomor sesi menurun). Game di dalam satu sesi tetap berurutan dari yang pertama.
 - Lencana status sesi (kartu sesi di Input Skor) berupa pil rapi di baris sendiri di bawah judul: "● AKTIF" (titik hijau berdenyut) atau "🔒 DITUTUP" versi ikon gembok SVG, `whitespace-nowrap` agar tidak pecah baris. Judul sesi panjang membungkus tanpa menggeser lencana. Teks deskripsi tab Statistik sama di mode Tabel dan Satu-satu sehingga tombol pilihan tidak bergeser.
+- **Rekap di kartu sesi** (Input Skor) kini menampilkan jumlah **Ratus dan Ribu per pemain pada sesi itu**, misalnya "Andi: 4x Ratus" dan "Hendra: 5x Ribu" (Ratus dulu, terbanyak di depan, lalu Ribu), menggantikan rekap total kekalahan. Rekap Dom (menang) tetap ada sebagai bagian terpisah di bawahnya. Jumlah kalah tetap terlihat di tiap baris game dan di Statistik.
+- **Urutan kartu Dashboard** (satu kolom di HP; di layar lebar tiga baris berpasangan 5/7 dan 7/5): 1) MVP hari terakhir bermain, 2) Aktivitas Tempat Nongkrong, 3) Dominasi Klasemen, 4) Rekap Sesi Pertandingan Terakhir, 5) Rasio & Efisiensi Musim, 6) Musim Aktif. Kartu "Pertandingan Terakhir Meja" (tabel 5 game) sudah diganti.
+- **Rekap Sesi Pertandingan Terakhir**: memakai sesi terbaru di season aktif yang sudah punya minimal satu game (sesi kosong dilewati). Menampilkan nama sesi, lencana status, tanggal, lokasi, jumlah game, lalu jumlah **Ratus** dan **Ribu** per pemain dalam dua kelompok terpisah ("Andi: 4x Ratus", "Candra: 5x Ribu"). Tidak menampilkan kalah maupun Dom. Datanya memakai `sessionRatusRibuRecap()`, yang juga dipakai rekap di kartu sesi (Input Skor).
 
 ## 9. Struktur file
 
@@ -283,8 +286,8 @@ node scripts/smoke-test.mjs https://<REF>.supabase.co/functions/v1/api --origin 
 
 Perintah: `npm test` menjalankan semua suite pada dua target: `node` (server Node) dan `edge` (Edge Function dengan Supabase tiruan). Jumlah pemeriksaan pada uji terakhir (semua lulus):
 
-- Target node: `mvp` 34, `server` 77, `admin` 46, `sessions` 27, `initial-data` 5, `client-login` 60, `client-features` 121, `dashboard` 53, `modals` 93.
-- Target edge: `server` 74 (tiga uji khusus file statis dilewati), `admin` 46, `sessions` 27, `initial-data` 5, `client-login` 60, `client-features` 121, `dashboard` 53, `modals` 93, `keys` 15 (kunci Supabase format baru dan lama).
+- Target node: `mvp` 34, `server` 77, `admin` 46, `sessions` 27, `initial-data` 5, `client-login` 60, `client-features` 132, `dashboard` 53, `modals` 93.
+- Target edge: `server` 74 (tiga uji khusus file statis dilewati), `admin` 46, `sessions` 27, `initial-data` 5, `client-login` 60, `client-features` 132, `dashboard` 53, `modals` 93, `keys` 15 (kunci Supabase format baru dan lama).
 - Uji browser sungguhan di Chromium (`bash test/e2e-browser.sh`, butuh Python dan Playwright): 38 lulus pada skenario normal (tampilan dan API di dua alamat berbeda, dua "HP" saling melihat perubahan, pengesahan lintas perangkat, menu samping, pop-up, dashboard tanpa NaN) dan 3 lulus pada skenario CORS salah (browser memblokir dengan pesan jelas).
 - Uji asap terhadap deployment asli: 18 lulus.
 
