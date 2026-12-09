@@ -1624,16 +1624,18 @@ ${domAxis}
                 
                 <!-- Sesi Header Bar -->
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-amber-100 pb-4 mb-4">
-                  <div class="flex items-center gap-3.5">
-                    <span class="px-3 py-1.5 text-xs font-mono font-black rounded-xl ${isActive ? 'bg-domino-yellow text-amber-950 border border-amber-400' : 'bg-slate-100 text-slate-600'}">
+                  <div class="flex items-start gap-3.5 min-w-0">
+                    <span class="shrink-0 px-3 py-1.5 text-xs font-mono font-black rounded-xl ${isActive ? 'bg-domino-yellow text-amber-950 border border-amber-400' : 'bg-slate-100 text-slate-600'}">
                       ${session.session_id}
                     </span>
-                    <div>
-                      <h4 class="font-black text-domino-black text-base flex items-center gap-2">
-                        <span>${this.esc(session.session_label || 'Sesi Tanpa Judul')}</span>
-                        ${isActive ? '<span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">🟢 AKTIF</span>' : '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">🔒 DITUTUP</span>'}
-                      </h4>
-                      <p class="text-xs text-amber-800/80 font-medium">Tanggal: ${session.session_date}${session.location ? ' · 📍 ' + this.esc(session.location) : ''}</p>
+                    <div class="min-w-0">
+                      <h4 class="font-black text-domino-black text-base leading-snug break-words">${this.esc(session.session_label || 'Sesi Tanpa Judul')}</h4>
+                      <div class="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                        ${isActive
+                          ? '<span class="inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] font-black px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300"><span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true"></span>AKTIF</span>'
+                          : '<span class="inline-flex items-center gap-1.5 whitespace-nowrap text-[11px] font-black px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 border border-slate-200"><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>DITUTUP</span>'}
+                        <p class="text-xs text-amber-800/80 font-medium">Tanggal: ${session.session_date}${session.location ? ' · 📍 ' + this.esc(session.location) : ''}</p>
+                      </div>
                     </div>
                   </div>
 
@@ -2408,7 +2410,7 @@ ${domAxis}
       <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h3 class="text-xl font-black text-domino-black tracking-tight">Statistik Akumulatif & Rasio Pemain</h3>
-          <p class="text-xs text-amber-800 font-medium mt-0.5">Statistik absolut dan rasio per 100 game ditampilkan berdampingan. <span class="hidden md:inline">Klik judul kolom untuk mengurutkan.</span><span class="md:hidden">${this.statsView() === 'cards' ? 'Gunakan pilihan Urutkan di bawah.' : ''}</span></p>
+          <p class="text-xs text-amber-800 font-medium mt-0.5">Statistik absolut dan rasio per 100 game ditampilkan berdampingan. <span class="hidden md:inline">Klik judul kolom untuk mengurutkan.</span></p>
           <p class="text-[11px] text-amber-900 font-bold mt-1.5">${this.esc(piFormulaText(this.state.settings))}</p>
         </div>
         <button onclick="app.exportToExcel()" class="px-4 py-2 bg-white border border-amber-300 hover:bg-amber-50 text-amber-950 text-xs font-black rounded-2xl shadow-sm transition flex items-center gap-1.5">
