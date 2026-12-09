@@ -139,7 +139,7 @@ Sheet yang dibuat otomatis: `01_Dashboard_Leaderboard`, `02_Data_Pemain`, `03_Da
      pemain harus main minimal 3 game (atau sebanyak game terbanyak bila hari itu lebih sedikit). Bila hari ini belum
      ada game, kartu menampilkan MVP hari terakhir yang ada game, lengkap dengan tanggalnya. Seri diputus oleh kalah
      paling sedikit, lalu Ratus + Ribu terbanyak. Animasi mati otomatis bila perangkat memilih "kurangi gerakan".
-2. **Input cepat untuk HP**: wajib 4 pemain berbeda, catat kalah serta kejadian **Ratus** dan **Ribu**.
+2. **Input cepat untuk HP**: 4 sampai 8 pemain berbeda per game (kursi bisa ditambah bila main bergantian), catat kalah, **Dom**, **Ratus**, dan **Ribu**.
 3. **Sesi nongkrong**, master data pemain (tambah, ubah nama, aktif/nonaktif).
 4. **Statistik akumulatif & rasio**, **Head to Head**.
 5. **8 Penghargaan Season** + piagam digital siap cetak/PDF.

@@ -16,7 +16,7 @@ Fitur utama:
 - Kotak "Pemuncak Domino Champion" di header sudah dihapus (permintaan pemilik); pemuncak tetap tampil di kartu Dominasi Klasemen pada Dashboard.
 - Layar PIN dibuat besar (tombol angka 80 px, titik PIN besar, bisa digulir di layar pendek).
 - Dashboard dengan kartu Aktivitas (game per lokasi nongkrong), Dominasi Klasemen (pemuncak, tren), Rasio dan Efisiensi, Musim Aktif, serta MVP Hari Ini (karakter domino beranimasi).
-- Input skor cepat untuk HP: wajib 4 pemain berbeda per game, catat kalah, serta kejadian Ratus dan Ribu per pemain.
+- Input skor cepat untuk HP: 4 sampai 8 pemain berbeda per game (kursi bisa ditambah bila main bergantian), catat kalah, Dom, Ratus, dan Ribu per pemain.
 - Data pemain, statistik dan rasio, Head to Head, 8 penghargaan, arsip season, riwayat perubahan, pengaturan dan sinkronisasi Google Sheets.
 - Login dengan PIN, persetujuan pemain untuk mengubah game lama, kata sandi paksa untuk keadaan darurat, konfirmasi "FINAL" untuk aksi besar.
 - Bisa dijalankan dengan dua cara: server Node sendiri, atau GitHub Pages ditambah Supabase tanpa server.
@@ -91,7 +91,7 @@ Pembaruan tampilan di klien: polling `GET state?rev=...` tiap 4 detik (server se
 
 Pencatatan:
 
-- Satu game = tepat 4 pemain berbeda. Untuk tiap pemain bisa dicatat jumlah kalah, Ratus, Ribu, dan **Dom** (menang) pada game itu. Dom disimpan sebagai `special_events` dengan `event_type: "DOM"` (Ratus `S100`, Ribu `S1000`); kode yang menghitung Ratus/Ribu harus menyaring jenisnya dan tidak boleh menjumlah semua `special_events`. Payload game memakai `dom: { id_pemain: jumlah }` di samping `ratus` dan `ribu`.
+- Satu game = **4 sampai 8 pemain berbeda** (`MIN_SEATS` dan `MAX_SEATS` di `dominoLogic.js`; server menolak di luar rentang itu dengan `BAD_PLAYERS`). Formulir mulai dengan 4 kursi dan tombol "➕ Tambah Kursi" menambah sampai 8 (kursi tambahan punya tombol Hapus; pemain yang sudah duduk dinonaktifkan di pilihan kursi lain). Semua pemain di meja dihitung main untuk game itu, sehingga tiap pemain tetap punya rasio per 100 game yang adil; kursi ke-5 dan seterusnya diekspor sebagai kolom "Pemain Tambahan" (CSV dan sheet `04_Input_Pertandingan`). Untuk tiap pemain bisa dicatat jumlah kalah, Ratus, Ribu, dan **Dom** (menang) pada game itu. Dom disimpan sebagai `special_events` dengan `event_type: "DOM"` (Ratus `S100`, Ribu `S1000`); kode yang menghitung Ratus/Ribu harus menyaring jenisnya dan tidak boleh menjumlah semua `special_events`. Payload game memakai `dom: { id_pemain: jumlah }` di samping `ratus` dan `ribu`.
 - Sesi nongkrong punya: ID (`SESxxx`), tanggal, label, lokasi (opsional), catatan, dan status `active` atau `closed`. Game hanya bisa ditambah ke sesi aktif.
 - Season: satu season aktif pada satu waktu. Finalisasi mengunci season dan menyimpan snapshot hasil (juara, 8 penghargaan). Season terkunci tidak bisa ditambah, diubah, atau dihapus isinya. Bisa dibuka kembali (snapshot dihapus). Season baru memakai pemain yang sama dengan statistik mulai dari nol.
 
@@ -225,6 +225,8 @@ Data awal: jika tidak ada data, instalasi baru dimulai dengan data contoh `[DEMO
 - Kartu **Dominasi Klasemen**: nama pemuncak ditampilkan paling besar (3xl sampai 4xl, tebal, dengan 👑) di bagian atas, lalu PI, lencana #1 Top, dan keterangan; bar komponen ada di bawahnya dalam dua kolom.
 - Input Skor di HP: tiap pemain punya kartu dengan empat penghitung (Kalah, Dom, Ratus, Ribu) dalam grid 2 kolom; tombol minus/plus 44 px. Layar kecil diuji sampai lebar 360 px; semua tombol aksi sesi membungkus ke baris baru.
 - **Tabel Statistik bisa diurutkan.** Klik judul kolom (Pemain, tiap kolom angka dan rasio, Worst Record, PI): klik pertama terbesar dulu (Pemain: A ke Z), klik kedua dibalik, klik ketiga kembali ke peringkat awal. Pemain yang belum bersyarat selalu di bawah saat mengurutkan PI. Di HP (tabel diganti kartu) tersedia pilihan **Urutkan** dan tombol panah untuk membalik. Urutan disimpan di `app._statsSort` selama aplikasi terbuka; bila kolomnya disembunyikan pengaturan komponen PI, urutan diabaikan. Logika: `sortStats`, `sortedStats`, `statsSortValue`.
+- **Tampilan Statistik di HP** punya dua pilihan (tombol "📊 Tabel" dan "🃏 Satu-satu" di atas daftar, hanya tampil di HP): **Tabel** adalah bawaan, sama dengan tabel layar lebar dan bisa digeser ke samping dengan kolom Pemain menempel di kiri (`sticky`); **Satu-satu** adalah kartu per pemain dengan pilihan Urutkan. Pilihan diingat di peramban (`localStorage` kunci `domino_stats_view`, lewat `statsView()` dan `setStatsView()`). Layar lebar selalu memakai tabel.
+- **Input Skor: sesi terbaru di paling atas** (urut tanggal sesi menurun, lalu nomor sesi menurun). Game di dalam satu sesi tetap berurutan dari yang pertama.
 
 ## 9. Struktur file
 
@@ -280,8 +282,8 @@ node scripts/smoke-test.mjs https://<REF>.supabase.co/functions/v1/api --origin 
 
 Perintah: `npm test` menjalankan semua suite pada dua target: `node` (server Node) dan `edge` (Edge Function dengan Supabase tiruan). Jumlah pemeriksaan pada uji terakhir (semua lulus):
 
-- Target node: `mvp` 32, `server` 77, `admin` 37, `sessions` 27, `initial-data` 5, `client-login` 46, `client-features` 114, `dashboard` 53, `modals` 93.
-- Target edge: `server` 74 (tiga uji khusus file statis dilewati), `admin` 37, `sessions` 27, `initial-data` 5, `client-login` 46, `client-features` 114, `dashboard` 53, `modals` 93, `keys` 15 (kunci Supabase format baru dan lama).
+- Target node: `mvp` 34, `server` 77, `admin` 46, `sessions` 27, `initial-data` 5, `client-login` 60, `client-features` 121, `dashboard` 53, `modals` 93.
+- Target edge: `server` 74 (tiga uji khusus file statis dilewati), `admin` 46, `sessions` 27, `initial-data` 5, `client-login` 60, `client-features` 121, `dashboard` 53, `modals` 93, `keys` 15 (kunci Supabase format baru dan lama).
 - Uji browser sungguhan di Chromium (`bash test/e2e-browser.sh`, butuh Python dan Playwright): 38 lulus pada skenario normal (tampilan dan API di dua alamat berbeda, dua "HP" saling melihat perubahan, pengesahan lintas perangkat, menu samping, pop-up, dashboard tanpa NaN) dan 3 lulus pada skenario CORS salah (browser memblokir dengan pesan jelas).
 - Uji asap terhadap deployment asli: 18 lulus.
 

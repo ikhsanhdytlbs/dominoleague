@@ -9,6 +9,8 @@ import {
   calculateSeasonAwards, 
   calculateHeadToHead,
   calculateDailyMVP,
+  MIN_SEATS,
+  MAX_SEATS,
   piFlags,
   piFormulaText,
   pickMvpDate,
@@ -1453,7 +1455,7 @@ ${domAxis}
           </div>
 
           <div class="mt-4 pt-3 border-t border-amber-100 flex items-center justify-between text-xs text-amber-800">
-            <span>Satu game wajib tepat 4 pemain berbeda.</span>
+            <span>Satu game diikuti 4 sampai 8 pemain berbeda.</span>
             <button onclick="app.switchTab('stats')" class="text-domino-red hover:text-red-800 font-black flex items-center gap-1">
               Lihat Klasemen Lengkap &rarr;
             </button>
@@ -1557,7 +1559,9 @@ ${domAxis}
     const locked = this.isSeasonLocked();
 
     const seasonId = this.state.current_season_id;
-    const seasonSessions = this.state.sessions.filter(s => s.season_id === seasonId);
+    // Sesi terbaru di atas: menurut tanggal sesi, lalu nomor sesi (yang dibuat belakangan lebih dulu)
+    const seasonSessions = this.state.sessions.filter(s => s.season_id === seasonId)
+      .sort((a, b) => String(b.session_date || '').localeCompare(String(a.session_date || '')) || String(b.session_id).localeCompare(String(a.session_id), 'id', { numeric: true }));
 
     container.innerHTML = `
       <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
@@ -1741,6 +1745,10 @@ ${domAxis}
     // Saat edit, pemain nonaktif yang ikut game tetap harus muncul di daftar
     const activePlayers = this.state.players.filter(p => p.is_active || (editMatch && editMatch.players.includes(p.player_id)));
 
+    // Kursi: mulai 4, bisa ditambah (maks MAX_SEATS) bila main bergantian
+    this._seatOptions = activePlayers;
+    this._seatPlayers = editMatch ? [...editMatch.players] : activePlayers.slice(0, MIN_SEATS).map(p => p.player_id);
+    while (this._seatPlayers.length < MIN_SEATS) this._seatPlayers.push('');
     this._eventDraft = {};
     if (editMatch) {
       this.state.loss_events.filter(le => le.match_id === editMatch.match_id).forEach(le => {
@@ -1772,33 +1780,8 @@ ${domAxis}
 
           <form id="form-add-match" onsubmit="app.handleSaveMatch(event, '${sessionId}', ${editMatch ? `'${editMatch.match_id}'` : 'null'})">
             ${editMatch && !this.isInGrace(editMatch) ? '<div class="mb-4 p-3 rounded-2xl bg-amber-50 border border-amber-300 text-[11px] font-bold text-amber-900">ℹ️ Game ini sudah lewat masa koreksi cepat. Perubahan akan diajukan dan baru berlaku setelah pemain lain di game ini mengesahkan.</div>' : ''}
-            <!-- 4 Pemain Berbeda -->
-            <div class="mb-6">
-              <label class="block text-xs font-black text-amber-950 uppercase tracking-wider mb-2">
-                Pilih 4 Pemain di Meja <span class="text-domino-red">*</span>
-              </label>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                ${[1, 2, 3, 4].map(seat => `
-                  <div class="p-3 rounded-2xl bg-domino-yellowLight border border-amber-200">
-                    <div class="flex items-center justify-between mb-1">
-                      <span class="text-[11px] font-black text-amber-900 uppercase">Kursi ${seat}</span>
-                      <span class="text-[10px] text-amber-700 font-mono font-bold">Seat #${seat}</span>
-                    </div>
-                    <select id="match-player-${seat}" onchange="app.validateMatchPlayerSelections()" class="match-player-select w-full bg-white border border-amber-300 rounded-xl px-3 py-2 text-xs font-black text-domino-black focus:outline-none focus:ring-2 focus:ring-amber-500/40">
-                      <option value="">-- Pilih Pemain --</option>
-                      ${activePlayers.map((p, idx) => `
-                        <option value="${p.player_id}" ${(editMatch ? editMatch.players[seat - 1] === p.player_id : idx === (seat - 1)) ? 'selected' : ''}>
-                          ${p.display_name} (${p.player_id})
-                        </option>
-                      `).join('')}
-                    </select>
-                  </div>
-                `).join('')}
-              </div>
-              <p id="player-validation-msg" class="text-xs text-domino-red font-bold mt-2 hidden">
-                ⚠️ Keempat pemain harus orang yang berbeda!
-              </p>
-            </div>
+            <!-- Pemain di meja (4 sampai 8 kursi) -->
+            <div class="mb-6" id="match-seats">${this.renderMatchSeats()}</div>
 
             <!-- Detail Kekalahan & Ratus/Ribu per Pemain -->
             <div class="mb-6">
@@ -1854,6 +1837,81 @@ ${domAxis}
     this.render();
   }
 
+  // Nilai kursi dari layar (cadangan: dari state bila elemen belum ada)
+  readSeatValues() {
+    const n = (this._seatPlayers && this._seatPlayers.length) || MIN_SEATS;
+    return Array.from({ length: n }, (_, i) => {
+      const v = document.getElementById(`match-player-${i + 1}`)?.value;
+      return typeof v === 'string' ? v : ((this._seatPlayers && this._seatPlayers[i]) || '');
+    });
+  }
+
+  seatsValid(values) {
+    return values.length >= MIN_SEATS && values.length <= MAX_SEATS && !values.includes('') && new Set(values).size === values.length;
+  }
+
+  renderMatchSeats() {
+    const seats = this._seatPlayers || [];
+    const options = this._seatOptions || [];
+    const valid = this.seatsValid(seats);
+    const canAdd = seats.length < Math.min(MAX_SEATS, options.length);
+    return `
+      <label class="block text-xs font-black text-amber-950 uppercase tracking-wider mb-2">
+        Pemain di Meja: ${seats.length} Kursi <span class="text-domino-red">*</span>
+      </label>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        ${seats.map((chosen, i) => {
+          const seat = i + 1;
+          return `
+          <div class="p-3 rounded-2xl bg-domino-yellowLight border border-amber-200">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[11px] font-black text-amber-900 uppercase">Kursi ${seat}</span>
+              ${seat > MIN_SEATS
+                ? `<button type="button" onclick="app.removeMatchSeat(${i})" aria-label="Hapus kursi ${seat}" class="px-2 h-7 rounded-lg text-[11px] font-black text-domino-red bg-white border border-rose-200 hover:bg-rose-50">✕ Hapus</button>`
+                : `<span class="text-[10px] text-amber-700 font-mono font-bold">Seat #${seat}</span>`}
+            </div>
+            <select id="match-player-${seat}" onchange="app.validateMatchPlayerSelections()" class="match-player-select w-full bg-white border border-amber-300 rounded-xl px-3 py-2 text-xs font-bold text-domino-black focus:outline-none focus:ring-2 focus:ring-domino-yellow">
+              <option value="">-- Pilih Pemain --</option>
+              ${options.map(p => `
+                <option value="${p.player_id}" ${chosen === p.player_id ? 'selected' : ''} ${seats.some((x, j) => j !== i && x === p.player_id) ? 'disabled' : ''}>
+                  ${this.esc(p.display_name)} (${p.player_id})
+                </option>`).join('')}
+            </select>
+          </div>`;
+        }).join('')}
+      </div>
+      ${canAdd ? `<button type="button" onclick="app.addMatchSeat()" class="mt-3 w-full sm:w-auto px-4 h-11 sm:h-10 rounded-xl text-xs font-black text-amber-950 bg-amber-50 hover:bg-amber-100 border border-amber-300 border-dashed">➕ Tambah Kursi (main bergantian)</button>` : ''}
+      <p class="text-[11px] text-amber-800 mt-2">Satu game diikuti ${MIN_SEATS} sampai ${MAX_SEATS} pemain berbeda. Kursi tambahan dipakai bila pemain bergantian di meja.</p>
+      <p id="player-validation-msg" class="text-xs text-domino-red font-bold mt-2 ${valid ? 'hidden' : ''}">
+        ⚠️ Setiap kursi harus diisi pemain yang berbeda!
+      </p>`;
+  }
+
+  rerenderSeats() {
+    const box = document.getElementById('match-seats');
+    if (box) box.innerHTML = this.renderMatchSeats();
+    const submitBtn = document.getElementById('btn-submit-match');
+    if (submitBtn) submitBtn.disabled = !this.seatsValid(this._seatPlayers || []);
+    this.updateMatchEventsUI();
+  }
+
+  addMatchSeat() {
+    const cur = this.readSeatValues();
+    const options = this._seatOptions || [];
+    if (cur.length >= Math.min(MAX_SEATS, options.length)) return;
+    const free = options.find(p => !cur.includes(p.player_id));
+    this._seatPlayers = [...cur, free ? free.player_id : ''];
+    this.rerenderSeats();
+  }
+
+  removeMatchSeat(index) {
+    const cur = this.readSeatValues();
+    if (cur.length <= MIN_SEATS) return;
+    cur.splice(index, 1);
+    this._seatPlayers = cur;
+    this.rerenderSeats();
+  }
+
   updateMatchEventsUI() {
     const container = document.getElementById('match-events-container');
     if (!container) return;
@@ -1863,15 +1921,10 @@ ${domAxis}
       this._eventDraft[inp.id] = parseInt(inp.value, 10) || 0;
     });
 
-    const p1 = document.getElementById('match-player-1')?.value;
-    const p2 = document.getElementById('match-player-2')?.value;
-    const p3 = document.getElementById('match-player-3')?.value;
-    const p4 = document.getElementById('match-player-4')?.value;
-
-    const selectedPlayerIds = [p1, p2, p3, p4].filter(Boolean);
+    const selectedPlayerIds = this.readSeatValues().filter(Boolean);
 
     if (selectedPlayerIds.length === 0) {
-      container.innerHTML = `<p class="text-xs text-amber-800 italic p-3 text-center">Pilih 4 pemain di atas untuk memasukkan hasil.</p>`;
+      container.innerHTML = `<p class="text-xs text-amber-800 italic p-3 text-center">Pilih pemain di kursi atas untuk memasukkan hasil.</p>`;
       return;
     }
 
@@ -1912,29 +1965,14 @@ ${domAxis}
   }
 
   validateMatchPlayerSelections() {
-    const p1 = document.getElementById('match-player-1')?.value;
-    const p2 = document.getElementById('match-player-2')?.value;
-    const p3 = document.getElementById('match-player-3')?.value;
-    const p4 = document.getElementById('match-player-4')?.value;
-
-    const set = new Set([p1, p2, p3, p4]);
-    const isValid = set.size === 4 && !set.has('');
-    const msg = document.getElementById('player-validation-msg');
-    const submitBtn = document.getElementById('btn-submit-match');
-
-    if (msg) {
-      if (!isValid) msg.classList.remove('hidden');
-      else msg.classList.add('hidden');
-    }
-    if (submitBtn) submitBtn.disabled = !isValid;
-
-    this.updateMatchEventsUI();
+    this._seatPlayers = this.readSeatValues();
+    this.rerenderSeats();
   }
 
   collectMatchForm(sessionId) {
-    const players = [1, 2, 3, 4].map(i => document.getElementById(`match-player-${i}`)?.value || '');
-    if (new Set(players).size !== 4 || players.includes('')) {
-      this.notify('Peringatan: Satu game wajib tepat 4 pemain berbeda!');
+    const players = this.readSeatValues();
+    if (!this.seatsValid(players)) {
+      this.notify(`Peringatan: Satu game diikuti ${MIN_SEATS} sampai ${MAX_SEATS} pemain berbeda, dan setiap kursi harus terisi!`);
       return null;
     }
     const n = id => Math.max(0, parseInt(document.getElementById(id)?.value || '0', 10) || 0);
@@ -2362,6 +2400,7 @@ ${domAxis}
     const container = document.getElementById('view-stats');
     if (!container) return;
     const cols = this.statsColumns();
+    const view = this.statsView();
     const sort = this.activeStatsSort(cols);
     const rows = this.sortedStats(calc.stats, sort);
 
@@ -2369,7 +2408,7 @@ ${domAxis}
       <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h3 class="text-xl font-black text-domino-black tracking-tight">Statistik Akumulatif & Rasio Pemain</h3>
-          <p class="text-xs text-amber-800 font-medium mt-0.5">Statistik absolut dan rasio per 100 game ditampilkan berdampingan. <span class="hidden md:inline">Klik judul kolom untuk mengurutkan.</span><span class="md:hidden">Gunakan pilihan Urutkan di bawah.</span></p>
+          <p class="text-xs text-amber-800 font-medium mt-0.5">Statistik absolut dan rasio per 100 game ditampilkan berdampingan. <span class="hidden md:inline">Klik judul kolom untuk mengurutkan.</span><span class="md:hidden">${this.statsView() === 'cards' ? 'Gunakan pilihan Urutkan di bawah.' : ''}</span></p>
           <p class="text-[11px] text-amber-900 font-bold mt-1.5">${this.esc(piFormulaText(this.state.settings))}</p>
         </div>
         <button onclick="app.exportToExcel()" class="px-4 py-2 bg-white border border-amber-300 hover:bg-amber-50 text-amber-950 text-xs font-black rounded-2xl shadow-sm transition flex items-center gap-1.5">
@@ -2377,7 +2416,13 @@ ${domAxis}
         </button>
       </div>
 
-      <div class="md:hidden flex items-center gap-2 mb-3">
+      <div class="md:hidden mb-3 flex gap-1 rounded-2xl bg-amber-50 border border-amber-200 p-1" role="group" aria-label="Tampilan statistik">
+        <button type="button" onclick="app.setStatsView('table')" aria-pressed="${view === 'table'}" class="flex-1 h-10 rounded-xl text-xs font-black transition ${view === 'table' ? 'bg-domino-black text-white shadow' : 'text-amber-900'}">📊 Tabel</button>
+        <button type="button" onclick="app.setStatsView('cards')" aria-pressed="${view === 'cards'}" class="flex-1 h-10 rounded-xl text-xs font-black transition ${view === 'cards' ? 'bg-domino-black text-white shadow' : 'text-amber-900'}">🃏 Satu-satu</button>
+      </div>
+      ${view === 'table' ? '<p class="md:hidden text-[11px] text-amber-800 font-medium mb-2">Geser tabel ke kanan untuk kolom lainnya. Ketuk judul kolom untuk mengurutkan.</p>' : ''}
+
+      <div class="${view === 'cards' ? 'md:hidden flex items-center gap-2 mb-3' : 'hidden'}">
         <label for="stats-sort-select" class="text-[11px] font-black text-amber-900 shrink-0">Urutkan</label>
         <select id="stats-sort-select" onchange="app.sortStatsSelect(this.value)" class="flex-1 min-w-0 h-11 bg-amber-50 border border-amber-200 rounded-xl px-3 text-xs font-bold text-domino-black">
           ${this.statsSortOptions(cols).map(o => `<option value="${o.key}" ${(sort ? sort.key : '') === o.key ? 'selected' : ''}>${o.label}</option>`).join('')}
@@ -2385,7 +2430,7 @@ ${domAxis}
         <button type="button" onclick="app.sortStatsToggleDir()" aria-label="Balik urutan" class="w-11 h-11 shrink-0 rounded-xl bg-amber-50 border border-amber-200 text-domino-black font-black text-sm">${sort && sort.dir === 'asc' ? '▲' : '▼'}</button>
       </div>
 
-      <div class="md:hidden space-y-3">
+      <div class="${view === 'cards' ? 'md:hidden space-y-3' : 'hidden'}">
         ${rows.map(p => `
           <div class="bg-white rounded-[22px] p-4 shadow-card border border-domino-border ${!p.eligible_champion ? 'opacity-80' : ''}">
             <div class="flex items-start justify-between gap-3">
@@ -2408,12 +2453,12 @@ ${domAxis}
           </div>`).join('')}
       </div>
 
-      <div class="hidden md:block bg-white rounded-[26px] overflow-hidden shadow-card border border-domino-border">
+      <div class="${view === 'table' ? '' : 'hidden md:block'} bg-white rounded-[26px] overflow-hidden shadow-card border border-domino-border">
         <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs">
+          <table class="w-full text-left border-collapse text-xs whitespace-nowrap">
             <thead>
               <tr class="bg-amber-50/80 border-b border-amber-200 text-amber-900 text-[10px] uppercase font-black tracking-wider">
-                <th rowspan="2" aria-sort="${this.ariaSort(sort, 'display_name')}" class="py-3 px-3.5 border-r border-amber-200">${this.sortBtn(sort, 'display_name', 'Pemain', 'justify-start')}</th>
+                <th rowspan="2" aria-sort="${this.ariaSort(sort, 'display_name')}" class="sticky left-0 z-20 bg-amber-50 py-3 px-2 sm:px-3.5 border-r border-amber-200 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.12)]">${this.sortBtn(sort, 'display_name', 'Pemain', 'justify-start')}</th>
                 <th colspan="${cols.abs.length}" class="py-2 px-3 text-center bg-domino-yellowLight border-r border-amber-200 text-amber-950 font-black">Statistik Akumulatif</th>
                 <th colspan="${cols.rate.length}" class="py-2 px-3 text-center bg-sky-50 border-r border-sky-200 text-domino-blue font-black">Statistik Rasio (per 100 Game)</th>
                 <th colspan="${cols.worst ? 2 : 1}" class="py-2 px-3 text-center bg-rose-50 text-domino-red font-black">${cols.worst ? 'Rekor & Indeks' : 'Indeks'}</th>
@@ -2428,7 +2473,7 @@ ${domAxis}
             <tbody class="divide-y divide-amber-100/60 text-slate-700 font-semibold">
               ${rows.map(p => `
                 <tr class="hover:bg-amber-50/40 transition ${!p.eligible_champion ? 'opacity-70' : ''}">
-                  <td class="py-3 px-3.5 font-black text-domino-black border-r border-amber-200">
+                  <td class="sticky left-0 z-10 bg-white py-3 px-3 sm:px-3.5 font-black text-domino-black border-r border-amber-200 shadow-[2px_0_4px_-2px_rgba(0,0,0,0.12)]">
                     ${this.esc(p.display_name)}
                     ${!p.eligible_champion ? '<span class="block text-[8px] text-amber-700 font-normal">Belum bersyarat</span>' : ''}
                   </td>
@@ -2445,6 +2490,19 @@ ${domAxis}
         </div>
       </div>
     `;
+  }
+
+  // Tampilan Statistik di HP: 'table' (bawaan; sama seperti layar lebar, bisa digeser) atau 'cards' (satu-satu)
+  statsView() {
+    let v = this._statsViewPref;
+    if (!v) { try { v = localStorage.getItem('domino_stats_view'); } catch (e) { /* abaikan */ } }
+    return v === 'cards' ? 'cards' : 'table';
+  }
+
+  setStatsView(v) {
+    this._statsViewPref = v === 'cards' ? 'cards' : 'table';
+    try { localStorage.setItem('domino_stats_view', this._statsViewPref); } catch (e) { /* abaikan */ }
+    this.renderStats();
   }
 
   // ---- Pengurutan tabel Statistik (klik judul kolom; di HP lewat pilihan "Urutkan") ----
@@ -2486,7 +2544,7 @@ ${domAxis}
   sortBtn(sort, key, label, justify = 'justify-center') {
     const active = sort && sort.key === key;
     const ind = active ? (sort.dir === 'asc' ? '▲' : '▼') : '↕';
-    return `<button type="button" onclick="app.sortStats('${key}')" title="Urutkan menurut ${this.attr(label)}" class="w-full flex items-center ${justify} gap-1 px-1.5 py-1.5 rounded-lg uppercase font-bold hover:bg-amber-100/80 ${active ? 'bg-amber-100 text-domino-black' : ''}"><span>${label}</span><span class="text-[8px] ${active ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">${ind}</span></button>`;
+    return `<button type="button" onclick="app.sortStats('${key}')" title="Urutkan menurut ${this.attr(label)}" class="w-full flex items-center ${justify} gap-1 px-1.5 py-2 rounded-lg uppercase font-bold hover:bg-amber-100/80 ${active ? 'bg-amber-100 text-domino-black' : ''}"><span>${label}</span><span class="text-[8px] ${active ? 'opacity-100' : 'opacity-40'}" aria-hidden="true">${ind}</span></button>`;
   }
 
   sortStats(key) {
@@ -3376,9 +3434,9 @@ ${domAxis}
     });
 
     csv += '\n' + row(['=== 04 PERTANDINGAN ===']);
-    csv += row(['Match ID', 'Session ID', 'No', 'Pemain 1', 'Pemain 2', 'Pemain 3', 'Pemain 4', 'Waktu Main', 'Catatan']);
+    csv += row(['Match ID', 'Session ID', 'No', 'Pemain 1', 'Pemain 2', 'Pemain 3', 'Pemain 4', 'Waktu Main', 'Catatan', 'Pemain Tambahan']);
     calc.seasonMatches.forEach(m => {
-      csv += row([m.match_id, m.session_id, m.match_number, ...[0, 1, 2, 3].map(i => nameOf(m.players[i])), m.played_at, m.notes]);
+      csv += row([m.match_id, m.session_id, m.match_number, ...[0, 1, 2, 3].map(i => nameOf(m.players[i])), m.played_at, m.notes, m.players.slice(4).map(nameOf).join(', ')]);
     });
 
     csv += '\n' + row(['=== 05 DETAIL KEKALAHAN ===']);

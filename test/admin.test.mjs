@@ -59,6 +59,22 @@ t('Dom dimatikan lagi', r.ok && s.settings.pi_use_dom === false);
 r = await cmd(tkB, 'delete_match', { match_id: domMatch }, { mode: 'direct' }); s = await state(tkB);
 t('hapus game: event Dom ikut terhapus', (r.ok || r.code === 'NEEDS_APPROVAL') && (r.code === 'NEEDS_APPROVAL' || !s.special_events.some(e => e.match_id === domMatch)), r);
 
+// ---- kursi tambahan: satu game 4 sampai 8 pemain berbeda (main bergantian)
+const seatGame = (players, extra = {}) => cmd(tkB, 'add_match', { session_id: 'SES004', players, losses: {}, ratus: {}, ribu: {}, dom: {}, notes: 'uji kursi', ...extra });
+r = await seatGame(['PL01', 'PL02', 'PL03']); t('3 pemain ditolak (minimal 4)', r.code === 'BAD_PLAYERS' && r.error.includes('4 sampai 8'), r);
+r = await seatGame(['PL01', 'PL02', 'PL03', 'PL04', 'PL05', 'PL06', 'PL07', 'PL08', 'PL09']); t('9 pemain ditolak (maksimal 8)', r.code === 'BAD_PLAYERS', r);
+r = await seatGame(['PL01', 'PL02', 'PL03', 'PL04', 'PL04']); t('pemain kembar ditolak', r.code === 'BAD_PLAYERS', r);
+r = await seatGame(['PL01', 'PL02', 'PL03', 'PL04', 'PL99']); t('pemain tidak dikenal ditolak', r.code === 'BAD_PLAYERS', r);
+r = await seatGame(['PL01', 'PL02', 'PL03', 'PL04', 'PL05', 'PL06'], { losses: { PL05: 1, PL06: 2 }, dom: { PL05: 1, PL06: 1 }, ribu: { PL06: 1 } }); s = await state(tkB);
+const g6 = r.data && r.data.match_id, m6 = s.matches.find(x => x.match_id === g6);
+t('game 6 pemain tersimpan lengkap', r.ok && m6 && m6.players.length === 6 && m6.players[5] === 'PL06', m6);
+t('event kursi tambahan tercatat (kalah, Dom, Ribu pemain 5 dan 6)', s.loss_events.some(e => e.match_id === g6 && e.player_id === 'PL06' && e.loss_count === 2) && s.special_events.some(e => e.match_id === g6 && e.player_id === 'PL05' && e.event_type === 'DOM') && s.special_events.some(e => e.match_id === g6 && e.player_id === 'PL06' && e.event_type === 'S1000'));
+r = await seatGame(['PL01', 'PL02', 'PL03', 'PL04', 'PL05', 'PL06', 'PL07', 'PL08']); t('game 8 pemain (batas atas) diterima', r.ok, r);
+r = await seatGame(['PL01', 'PL02', 'PL03', 'PL04']); const g4 = r.data && r.data.match_id;
+r = await cmd(tkB, 'edit_match', { match_id: g4, session_id: 'SES004', players: ['PL01', 'PL02', 'PL03', 'PL04', 'PL07'], losses: { PL07: 1 }, ratus: {}, ribu: {}, dom: {}, notes: 'uji kursi' }, { mode: 'direct' }); s = await state(tkB);
+t('edit game: 4 pemain menjadi 5 pemain (tamu bergantian)', r.ok && s.matches.find(x => x.match_id === g4).players.length === 5 && s.loss_events.some(e => e.match_id === g4 && e.player_id === 'PL07'), r);
+r = await cmd(tkB, 'edit_match', { match_id: g4, session_id: 'SES004', players: ['PL01', 'PL02', 'PL03'], losses: {}, ratus: {}, ribu: {}, dom: {}, notes: '' }, { mode: 'direct' }); t('edit game menjadi 3 pemain ditolak', r.code === 'BAD_PLAYERS', r);
+
 // ---- cadangan otomatis server
 r = await cmd(tkB, 'finalize_season', { season_id: 'SSN-2026-S2' }, { confirm: 'FINAL' }); t('aksi penting (finalisasi) membuat cadangan', r.ok, r);
 r = await cmd(tkB, 'list_backups'); t('daftar cadangan tanpa kata sandi ditolak', r.code === 'BAD_MODE', r);

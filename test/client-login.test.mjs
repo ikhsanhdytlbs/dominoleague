@@ -61,6 +61,44 @@ app.openInputMatchModal('SES004', 'M022'); fill(['PL01','PL02','PL03','PL05'], {
 await app.handleSaveMatch(ev, 'SES004', 'M022');
 t('koreksi cepat oleh pembuat', app.state.matches.find(m => m.match_id === 'M022').players.includes('PL05'));
 
+// ---- kursi tambahan (main bergantian)
+// Di peramban sungguhan setiap kursi adalah <select> yang nilainya mengikuti pilihan; di uji ini nilainya disalin dari state.
+const syncDom = () => { Object.keys(inputs).forEach(k => delete inputs[k]); (app._seatPlayers || []).forEach((v, i) => { inputs[`match-player-${i + 1}`] = { value: v }; }); inputs['btn-submit-match'] = { disabled: false, innerHTML: '' }; };
+{
+  app.openInputMatchModal('SES004');
+  const seats = () => els['match-seats'].innerHTML;
+  t('4 kursi awal terisi pemain berbeda, ada tombol Tambah Kursi', app._seatPlayers.length === 4 && new Set(app._seatPlayers).size === 4 && modal().includes('id="match-seats"') && modal().includes('Tambah Kursi') && modal().includes('Pemain di Meja: 4 Kursi') && !modal().includes('Hapus kursi'));
+  syncDom(); app.addMatchSeat();
+  t('Tambah Kursi: kursi ke-5 berisi pemain yang belum duduk', app._seatPlayers.length === 5 && new Set(app._seatPlayers).size === 5 && !app._seatPlayers.includes('') && seats().includes('match-player-5') && seats().includes('Pemain di Meja: 5 Kursi') && seats().includes('Hapus kursi 5'), app._seatPlayers);
+  syncDom(); app.addMatchSeat(); syncDom(); app.addMatchSeat();
+  t('kursi 6 dan 7 menyusul', app._seatPlayers.length === 7 && seats().includes('match-player-7'));
+  syncDom(); app.addMatchSeat();
+  t('batas 8 kursi: tombol Tambah Kursi hilang', app._seatPlayers.length === 8 && !seats().includes('Tambah Kursi'));
+  syncDom(); app.addMatchSeat(); t('tidak bisa lebih dari 8', app._seatPlayers.length === 8);
+  t('pemain yang sudah duduk di kursi lain dinonaktifkan di pilihan kursi', /<option value="PL02"\s+disabled/.test(seats().split('id="match-player-1"')[1].split('</select>')[0].replace(/\s+/g, ' ').replace('<option value="PL02" ', '<option value="PL02"  ')) || seats().split('id="match-player-1"')[1].split('</select>')[0].includes('disabled'));
+  syncDom(); app.removeMatchSeat(7); syncDom(); app.removeMatchSeat(6); syncDom(); app.removeMatchSeat(5);
+  t('Hapus kursi mengurangi sampai 5', app._seatPlayers.length === 5 && !seats().includes('match-player-6'));
+  const keep = [...app._seatPlayers];
+  syncDom(); app.removeMatchSeat(0); t('menghapus kursi ke-1 menggeser kursi lain', JSON.stringify(app._seatPlayers) === JSON.stringify(keep.slice(1)), app._seatPlayers);
+  syncDom(); app.removeMatchSeat(0); t('minimal 4 kursi tidak bisa dikurangi', app._seatPlayers.length === 4);
+
+  // simpan game 6 pemain lewat formulir
+  app.openInputMatchModal('SES004'); syncDom(); app.addMatchSeat(); syncDom(); app.addMatchSeat();
+  const six = [...app._seatPlayers];
+  fill(six, { [six[4]]: 1, [six[5]]: 2 }, {}, {}, 'bergantian');
+  inputs['dom-' + six[5]] = { value: '1' };
+  const f6 = app.collectMatchForm('SES004');
+  t('formulir mengirim 6 pemain beserta kalah dan Dom kursi tambahan', f6 && f6.players.length === 6 && f6.losses[six[5]] === 2 && f6.dom[six[5]] === 1, f6);
+  await app.handleSaveMatch(ev, 'SES004');
+  const saved = app.state.matches.at(-1);
+  t('game 6 pemain tersimpan di server', saved.players.length === 6 && JSON.stringify(saved.players) === JSON.stringify(six), saved);
+  app.openInputMatchModal('SES004', saved.match_id);
+  t('edit game 6 pemain: enam kursi terisi sesuai game, ada tombol Hapus kursi', app._seatPlayers.length === 6 && JSON.stringify(app._seatPlayers) === JSON.stringify(six) && modal().includes('Pemain di Meja: 6 Kursi') && modal().includes('Hapus kursi 6'));
+  fill([six[0], six[0], six[2], six[3], six[4], six[5]]); alerts = []; const bad2 = app.collectMatchForm('SES004');
+  t('kursi kembar ditolak formulir dengan pesan 4 sampai 8', bad2 === null && alerts.at(-1) && alerts.at(-1).includes('4 sampai 8'), alerts);
+  fill([six[0], six[1], six[2], '', six[4], six[5]]); alerts = []; t('kursi kosong ditolak', app.collectMatchForm('SES004') === null);
+}
+
 // ---- usulan & pengesahan 1 orang
 app.openInputMatchModal('SES001', 'M001');
 t('game lama: info perlu pengesahan', modal().includes('sudah lewat masa koreksi cepat'));

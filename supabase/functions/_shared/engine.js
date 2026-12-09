@@ -153,8 +153,8 @@ function inGrace(m, pid) {
 
 function parseForm(p, sessionId) {
   const players = p.players;
-  if (!Array.isArray(players) || players.length !== 4 || new Set(players).size !== 4) {
-    fail(400, 'BAD_PLAYERS', 'Satu game wajib tepat 4 pemain berbeda.');
+  if (!Array.isArray(players) || players.length < L.MIN_SEATS || players.length > L.MAX_SEATS || new Set(players).size !== players.length) {
+    fail(400, 'BAD_PLAYERS', `Satu game diikuti ${L.MIN_SEATS} sampai ${L.MAX_SEATS} pemain berbeda.`);
   }
   players.forEach(pid => { if (!db.players.some(x => x.player_id === pid)) fail(400, 'BAD_PLAYERS', 'Pemain tidak dikenal: ' + pid); });
   const counts = obj => {

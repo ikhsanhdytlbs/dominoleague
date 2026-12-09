@@ -214,7 +214,7 @@ app.askFinal = askedBefore2; app.closeModal();
   t('HP: jendela (modal) tidak melebihi layar dan bisa digulir', idx.includes('.modal-backdrop { overflow-y: auto') && idx.includes('max-width: min(100%, 32rem)') && idx.includes('safe-area-inset-bottom'));
   t('HP: kolom isian 16px agar iPhone tidak memperbesar layar', idx.includes('font-size: 16px !important'));
   const appSrc = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
-  t('HP: tabel besar punya versi kartu (dashboard dan statistik)', appSrc.includes('md:hidden divide-y') && appSrc.includes('hidden md:block overflow-x-auto') && appSrc.includes('md:hidden space-y-3') && appSrc.includes('hidden md:block bg-white rounded-[26px] overflow-hidden'));
+  t('HP: tabel besar punya versi kartu (dashboard dan statistik)', appSrc.includes('md:hidden divide-y') && appSrc.includes('hidden md:block overflow-x-auto') && appSrc.includes("'md:hidden space-y-3'") && appSrc.includes("'hidden md:block'"));
   t('semua pesan memakai notifikasi kartu (tidak ada alert langsung selain cadangan)', (appSrc.match(/(^|[^.\w])alert\(/g) || []).length === 1);
 }
 
@@ -267,7 +267,7 @@ app.askFinal = askedBefore2; app.closeModal();
 
 // ---- tabel Statistik bisa diurutkan dengan klik judul kolom ----
 {
-  const names = () => [...els['view-stats'].innerHTML.matchAll(/<td class="py-3 px-3\.5 font-black[^>]*>\s*([^<\n]+?)\s*(?:<|\n)/g)].map(m => m[1]);
+  const names = () => [...els['view-stats'].innerHTML.matchAll(/<td class="sticky left-0 z-10 bg-white[^>]*>\s*([^<\n]+?)\s*(?:<|\n)/g)].map(m => m[1]);
   const base = app.getCalculations().stats;
   app._statsSort = null; app.renderStats();
   t('urutan awal mengikuti peringkat PI', JSON.stringify(names()) === JSON.stringify(base.map(p => p.display_name)), names());
@@ -296,6 +296,31 @@ app.askFinal = askedBefore2; app.closeModal();
   const keep = app.state.settings; app.state.settings = { ...keep, pi_use_s100: false }; app.renderStats();
   t('kolom yang disembunyikan pengaturan tidak lagi dipakai mengurutkan', app.activeStatsSort(app.statsColumns()) === null && !els['view-stats'].innerHTML.includes("sortStats('total_s100')"));
   app.state.settings = keep; app.sortStatsSelect(''); t('pilihan "Peringkat awal" menghapus urutan', app._statsSort === null);
+}
+
+// ---- pilihan tampilan Statistik di HP: Tabel (bawaan) atau Satu-satu (kartu) ----
+{
+  try { localStorage.removeItem('domino_stats_view'); } catch (e) { /* abaikan */ }
+  app._statsViewPref = null; app._statsSort = null; app.renderStats();
+  let h = els['view-stats'].innerHTML;
+  t('Statistik: tampilan bawaan adalah Tabel (kartu disembunyikan di HP)', app.statsView() === 'table' && h.includes('aria-pressed="true" class="flex-1 h-10 rounded-xl text-xs font-black transition bg-domino-black text-white shadow">📊 Tabel') && h.includes('<div class="hidden">\n        ${') === false && /<div class="hidden">\s*\n?\s*<div|<div class="hidden">/.test(h) && h.includes('Geser tabel ke kanan'));
+  t('Tabel di HP: tidak disembunyikan, kolom Pemain menempel di kiri', !/<div class="hidden md:block bg-white rounded-\[26px\]/.test(h) && h.includes('sticky left-0 z-20 bg-amber-50') && h.includes('sticky left-0 z-10 bg-white') && h.includes('whitespace-nowrap'));
+  t('Tabel: pilihan Urutkan kartu tidak tampil', !h.includes('md:hidden flex items-center gap-2 mb-3'));
+  app.setStatsView('cards'); h = els['view-stats'].innerHTML;
+  t('Satu-satu: kartu tampil, tabel hanya untuk layar lebar, pilihan Urutkan tampil', app.statsView() === 'cards' && h.includes('md:hidden space-y-3') && /hidden md:block bg-white rounded-\[26px\]/.test(h) && h.includes('md:hidden flex items-center gap-2 mb-3') && h.includes('aria-pressed="true" class="flex-1 h-10 rounded-xl text-xs font-black transition bg-domino-black text-white shadow">🃏 Satu-satu') && !h.includes('Geser tabel ke kanan'));
+  t('pilihan tampilan diingat (disimpan di peramban)', (() => { try { return localStorage.getItem('domino_stats_view') === 'cards'; } catch (e) { return true; } })());
+  app.setStatsView('table'); t('kembali ke Tabel', app.statsView() === 'table' && !/<div class="hidden md:block bg-white rounded-\[26px\]/.test(els['view-stats'].innerHTML));
+}
+
+// ---- sesi terbaru di atas (Input Skor) ----
+{
+  const sid = app.state.current_season_id, origSessions = app.state.sessions;
+  const fake = [['SES901', '2026-01-01'], ['SES902', '2026-03-01'], ['SES903', '2026-03-01'], ['SES900', '2026-02-10']].map(([id, d]) => ({ session_id: id, season_id: sid, session_date: d, session_label: 'Uji ' + id, location: '', status: 'closed', notes: '' }));
+  app.state.sessions = [...origSessions.filter(x => x.season_id !== sid), ...fake];
+  app.state.current_tab = 'input-game'; app.renderInputGame();
+  const order = [...els['view-input-game'].innerHTML.matchAll(/\n\s+(SES\d+)\n/g)].map(m => m[1]);
+  t('Input Skor: sesi terbaru di atas (tanggal terbaru dulu; tanggal sama: nomor terbesar dulu)', JSON.stringify(order) === JSON.stringify(['SES903', 'SES902', 'SES900', 'SES901']), order);
+  app.state.sessions = origSessions; app.renderInputGame();
 }
 
 // ---- Piagam Penghargaan (bukan lagi "sertifikat") ----

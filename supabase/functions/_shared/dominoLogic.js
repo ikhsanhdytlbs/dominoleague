@@ -14,6 +14,10 @@ export const DEFAULT_PLAYERS = [
   { player_id: "PL10", display_name: "Joko", is_active: true }
 ];
 
+// Jumlah kursi (pemain berbeda) dalam satu game: minimal 4, bisa ditambah bila main bergantian
+export const MIN_SEATS = 4;
+export const MAX_SEATS = 8;
+
 export const DEFAULT_SETTINGS = {
   min_games_champion: 10,
   min_games_rates: 10,

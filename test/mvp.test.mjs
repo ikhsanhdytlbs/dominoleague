@@ -91,4 +91,14 @@ t('computePI: kalah dibalik', computePI({ s100: 100, s1000: 33.33, loss: 33.33, 
   const c0 = calculateConsistency(sdef, ms, loss, sp, DEFAULT_SETTINGS), c1 = calculateConsistency(sdef, ms, loss, sp, { ...DEFAULT_SETTINGS, pi_use_dom: true });
   t('Most Consistent mengikuti komponen aktif (Dom menggeser indeks sesi)', c0.length > 0 && JSON.stringify(c0) !== JSON.stringify(c1), [c0[0], c1[0]]);
 }
+
+// ---- game dengan lebih dari 4 pemain (main bergantian) ----
+{
+  const ps = ['A', 'B', 'C', 'D', 'E', 'F'].map(P2 => ({ player_id: P2, display_name: P2, is_active: true }));
+  const ms = Array.from({ length: 10 }, (_, i) => ({ match_id: 'G' + i, session_id: 'S1', season_id: 'SX', players: i < 6 ? ['A', 'B', 'C', 'D'] : ['A', 'B', 'C', 'D', 'E', 'F'], played_at: '2026-11-01 20:00' }));
+  const st = calculateSeasonStats('SX', ps, ms, [], [], DEFAULT_SETTINGS).playerStats;
+  const g = id => st.find(x => x.player_id === id);
+  t('game 6 pemain: semua pemain di meja dihitung main', g('A').total_matches === 10 && g('E').total_matches === 4 && g('F').total_matches === 4, st.map(x => [x.player_id, x.total_matches]));
+  t('partisipasi pemain bergantian dihitung dari total game', g('E').participation_rate === 40 && g('A').participation_rate === 100, [g('E').participation_rate, g('A').participation_rate]);
+}
 console.log(`\n${ok} lulus, ${bad} gagal`); process.exit(bad ? 1 : 0);

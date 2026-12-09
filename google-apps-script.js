@@ -81,7 +81,7 @@ function initializeSheets(ss) {
     },
     {
       name: "04_Input_Pertandingan",
-      headers: ["Match ID", "Session ID", "Match No", "Pemain 1", "Pemain 2", "Pemain 3", "Pemain 4", "Waktu Main", "Catatan"]
+      headers: ["Match ID", "Session ID", "Match No", "Pemain 1", "Pemain 2", "Pemain 3", "Pemain 4", "Waktu Main", "Catatan", "Pemain Tambahan"]
     },
     {
       name: "05_Detail_Kekalahan",
@@ -169,7 +169,8 @@ function syncAllData(ss, data) {
         m.players[2] || "",
         m.players[3] || "",
         m.played_at || "",
-        m.notes || ""
+        m.notes || "",
+        (m.players.slice(4) || []).join(", ")
       ]);
     }
     if (mRows.length > 0) {
@@ -273,7 +274,8 @@ function appendMatch(ss, data) {
     data.match.players[2] || "",
     data.match.players[3] || "",
     data.match.played_at,
-    data.match.notes || ""
+    data.match.notes || "",
+    (data.match.players.slice(4) || []).join(", ")
   ]);
   
   if (data.loss_events && data.loss_events.length > 0) {
