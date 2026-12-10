@@ -1,4 +1,4 @@
-import { calculateDailyMVP, pickMvpDate, matchDay, calculateSeasonStats, calculateConsistency, piFlags, piFormulaText, computePI, DEFAULT_SETTINGS } from '../dominoLogic.js';
+import { calculateDailyMVP, pickMvpDate, matchDay, calculateSeasonStats, calculateConsistency, piFlags, piFormulaText, computePI, piMode, piWeights, pointScore, scaleScores, DEFAULT_SETTINGS } from '../dominoLogic.js';
 let ok = 0, bad = 0;
 const t = (n, c, x) => { c ? ok++ : bad++; console.log((c ? 'PASS ' : 'FAIL ') + n + (c ? '' : '  -> ' + JSON.stringify(x).slice(0, 250))); };
 const P = id => ({ player_id: id, display_name: id.replace('PL', 'P') });
@@ -100,5 +100,44 @@ t('computePI: kalah dibalik', computePI({ s100: 100, s1000: 33.33, loss: 33.33, 
   const g = id => st.find(x => x.player_id === id);
   t('game 6 pemain: semua pemain di meja dihitung main', g('A').total_matches === 10 && g('E').total_matches === 4 && g('F').total_matches === 4, st.map(x => [x.player_id, x.total_matches]));
   t('partisipasi pemain bergantian dihitung dari total game', g('E').participation_rate === 40 && g('A').participation_rate === 100, [g('E').participation_rate, g('A').participation_rate]);
+}
+
+// ---- Model poin setara Dom: Dom 1, Ratus 6, Ribu 9, Kalah dikurangi ----
+t('bawaan: model persentil, bobot 1/6/9/1', piMode(DEFAULT_SETTINGS) === 'persentil' && JSON.stringify(piWeights(DEFAULT_SETTINGS)) === JSON.stringify({ dom: 1, s100: 6, s1000: 9, loss: 1 }));
+t('bobot tak valid kembali ke bawaan', JSON.stringify(piWeights({ pt_dom: -3, pt_s100: 'abc', pt_s1000: null, pt_loss: NaN })) === JSON.stringify({ dom: 1, s100: 6, s1000: 9, loss: 1 }));
+const POIN = { ...DEFAULT_SETTINGS, pi_mode: 'poin', pi_use_dom: true };
+t('rumus model poin dalam kalimat', piFormulaText(POIN) === 'Skor = (Dom×1 + Ratus×6 + Ribu×9 − Kalah×1) ÷ jumlah game; PI = skor diskalakan 0 sampai 100 antar pemain (tertinggi 100)', piFormulaText(POIN));
+t('rumus model poin menyesuaikan komponen dan bobot', piFormulaText({ ...POIN, pi_use_loss: false, pt_s100: 5 }) === 'Skor = (Dom×1 + Ratus×5 + Ribu×9) ÷ jumlah game; PI = skor diskalakan 0 sampai 100 antar pemain (tertinggi 100)');
+t('pointScore: 1 Ratus = 6 Dom dan 1 Ribu = 9 Dom', pointScore({ dom: 6 }, POIN) === pointScore({ s100: 1 }, POIN) && pointScore({ dom: 9 }, POIN) === pointScore({ s1000: 1 }, POIN) && pointScore({ dom: 2, s100: 1, s1000: 1, loss: 3 }, POIN) === 2 + 6 + 9 - 3);
+t('pointScore: komponen yang dimatikan tidak dihitung', pointScore({ dom: 5, s100: 1, s1000: 1, loss: 2 }, { ...POIN, pi_use_dom: false, pi_use_loss: false }) === 15);
+t('scaleScores: 0 sampai 100, seri semua 50', JSON.stringify(scaleScores([1, 3, 5])) === JSON.stringify([0, 50, 100]) && JSON.stringify(scaleScores([2, 2])) === JSON.stringify([50, 50]) && scaleScores([]).length === 0);
+{
+  const ps = ['A', 'B', 'C', 'D'].map(P2 => ({ player_id: P2, display_name: P2, is_active: true }));
+  const ms = Array.from({ length: 10 }, (_, i) => ({ match_id: 'G' + i, session_id: 'S' + (i % 3), season_id: 'SX', players: ['A', 'B', 'C', 'D'], played_at: `2026-11-0${(i % 3) + 1} 20:00` }));
+  const loss = [], sp = []; let k = 0;
+  const give = (pid, type, total) => { for (let i = 0; i < total; i++) sp.push({ event_id: 'E' + (++k), match_id: 'G' + (i % 10), player_id: pid, event_type: type, quantity: 1 }); };
+  const lose = (pid, total) => { for (let i = 0; i < total; i++) loss.push({ loss_id: 'L' + (++k), match_id: 'G' + (i % 10), player_id: pid, loss_count: 1 }); };
+  [['A', 5], ['B', 2], ['C', 2], ['D', 0]].forEach(([p, n]) => give(p, 'S100', n));
+  [['A', 1], ['B', 4], ['C', 0], ['D', 3]].forEach(([p, n]) => give(p, 'S1000', n));
+  [['A', 2], ['B', 1], ['C', 3], ['D', 4]].forEach(([p, n]) => lose(p, n));
+  [['A', 0], ['B', 3], ['C', 1], ['D', 6]].forEach(([p, n]) => give(p, 'DOM', n));
+  const run = st => calculateSeasonStats('SX', ps, ms, loss, sp, st).playerStats;
+  const pi = st => Object.fromEntries(run(st).map(x => [x.player_id, x.performance_index]));
+  const sc = Object.fromEntries(run(POIN).map(x => [x.player_id, x.score_points]));
+  t('poin: A 37, B 50, C 10, D 29 (Dom 1, Ratus 6, Ribu 9, Kalah -1)', sc.A === 37 && sc.B === 50 && sc.C === 10 && sc.D === 29, sc);
+  const m = pi(POIN);
+  t('PI model poin: skor per game diskalakan (B 100, A 67.5, D 47.5, C 0)', m.B === 100 && m.A === 67.5 && m.D === 47.5 && m.C === 0, m);
+  t('urutan klasemen model poin: B, A, D, C', JSON.stringify(run(POIN).map(x => x.player_id)) === JSON.stringify(['B', 'A', 'D', 'C']));
+  const m0 = pi({ ...POIN, pt_loss: 0 });
+  t('bobot Kalah 0: kalah tidak mengurangi poin', m0.A === 68.42 && m0.D === 52.63 && m0.C === 0 && m0.B === 100, m0);
+  const m1 = pi({ ...POIN, pi_use_dom: false });
+  t('Dom dimatikan di model poin: Dom tidak dihitung', m1.A === 73.68 && m1.D === 36.84 && m1.B === 100 && m1.C === 0, m1);
+  t('model persentil tetap seperti semula (A 66.67, B 83.33)', pi(DEFAULT_SETTINGS).A === 66.67 && pi(DEFAULT_SETTINGS).B === 83.33);
+  t('skor per game tercatat (B 5 poin per game)', run(POIN).find(x => x.player_id === 'B').score_per_game === 5);
+  const mv = calculateDailyMVP('SX', '2026-11-01', ps, ms, [], loss, sp, 3, POIN);
+  t('MVP harian model poin memakai skor per game', mv.comparable && mv.ranking.every(r => typeof r.score_per_game === 'number') && mv.ranking[0].performance_index === 100 && mv.ranking.at(-1).performance_index === 0, mv.ranking.map(r => [r.player_id, r.score_per_game, r.performance_index]));
+  const sdef = run(DEFAULT_SETTINGS);
+  const cA = calculateConsistency(sdef, ms, loss, sp, DEFAULT_SETTINGS), cB = calculateConsistency(sdef, ms, loss, sp, POIN);
+  t('Most Consistent model poin memakai indeks sesi dari poin (berbeda dari model persentil)', cA.length > 0 && JSON.stringify(cA) !== JSON.stringify(cB));
 }
 console.log(`\n${ok} lulus, ${bad} gagal`); process.exit(bad ? 1 : 0);

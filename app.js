@@ -13,6 +13,8 @@ import {
   MAX_SEATS,
   piFlags,
   piFormulaText,
+  piMode,
+  piWeights,
   pickMvpDate,
   matchDay,
   groupActivityByLocation,
@@ -1063,6 +1065,7 @@ class DominoLeagueApp {
   }
 
   switchTab(tabName) {
+    this._piDraft = null; // draf pengaturan PI yang belum disimpan tidak dibawa pindah tab
     this.state.current_tab = tabName;
     document.querySelectorAll('[data-tab]').forEach(el => {
       if (el.getAttribute('data-tab') === tabName) {
@@ -2361,7 +2364,7 @@ ${domAxis}
               ${cols.abs.map(c => `<div class="rounded-xl ${c.tile} py-1.5"><div class="font-mono font-black ${c.tv}">${p[c.key]}</div><div class="text-[9px] font-bold uppercase ${c.tl}">${c.label}</div></div>`).join('')}
             </div>
             <div class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-              ${cols.rate.map(c => `<div class="flex justify-between"><span class="text-slate-500 font-semibold">${c.label}</span><span class="font-mono font-black ${c.tv}">${p[c.key]}%</span></div>`).join('')}
+              ${cols.rate.map(c => `<div class="flex justify-between"><span class="text-slate-500 font-semibold">${c.label}</span><span class="font-mono font-black ${c.tv}">${p[c.key]}${c.suffix === undefined ? '%' : c.suffix}</span></div>`).join('')}
               ${cols.worst ? `<div class="flex justify-between col-span-2"><span class="text-slate-500 font-semibold">Worst Record</span><span class="font-mono font-black text-domino-red">${p.worst_record.count} <span class="text-amber-800 font-semibold">/ sesi</span></span></div>` : ''}
             </div>
           </div>`).join('')}
@@ -2392,7 +2395,7 @@ ${domAxis}
                     ${!p.eligible_champion ? '<span class="block text-[8px] text-amber-700 font-normal">Belum bersyarat</span>' : ''}
                   </td>
                   ${cols.abs.map((c, i) => `<td class="py-3 px-2.5 text-center font-mono ${c.td} ${i === cols.abs.length - 1 ? 'border-r border-amber-200' : ''}">${p[c.key]}</td>`).join('')}
-                  ${cols.rate.map((c, i) => `<td class="py-3 px-2.5 text-center font-mono ${c.td} ${i === cols.rate.length - 1 ? 'border-r border-sky-200' : ''}">${p[c.key]}%</td>`).join('')}
+                  ${cols.rate.map((c, i) => `<td class="py-3 px-2.5 text-center font-mono ${c.td} ${i === cols.rate.length - 1 ? 'border-r border-sky-200' : ''}">${p[c.key]}${c.suffix === undefined ? '%' : c.suffix}</td>`).join('')}
                   ${cols.worst ? `<td class="py-3 px-2.5 text-center text-[10px]"><span class="font-black text-domino-red">${p.worst_record.count}</span> <span class="text-amber-800">/ sesi</span></td>` : ''}
                   <td class="py-3 px-2.5 text-right font-black ${p.eligible_champion ? 'text-domino-red text-sm' : 'text-slate-300'}">
                     ${p.eligible_champion ? p.performance_index : '-'}
@@ -2506,6 +2509,10 @@ ${domAxis}
       f.loss && { key: 'loss_rate', label: 'Loss Rate', th: 'text-domino-red', td: 'font-black text-domino-red', tv: 'text-domino-red' },
       { key: 'participation_rate', label: 'Partisipasi', th: '', td: '', tv: 'text-domino-black' }
     ].filter(Boolean);
+    if (piMode(this.state.settings) === 'poin') {
+      abs.push({ key: 'score_points', label: 'Poin', th: 'text-domino-black', td: 'text-domino-black font-black', tile: 'bg-domino-yellowLight', tv: 'text-domino-black', tl: 'text-amber-800/80' });
+      rate.splice(rate.length - 1, 0, { key: 'score_per_game', label: 'Skor/Game', suffix: '', th: 'text-domino-black', td: 'font-black text-domino-black', tv: 'text-domino-black' });
+    }
     return { abs, rate, worst: f.loss };
   }
 
@@ -3033,36 +3040,55 @@ ${domAxis}
           </div>
         </div>
 
-        <div class="bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border">
-          <h4 class="font-black text-domino-black text-base mb-1">Komponen Perhitungan Indeks Performa (PI)</h4>
-          <p class="text-xs text-amber-800 font-medium mb-4">Pilih apa saja yang ikut dihitung. Rumus PI menyesuaikan otomatis: rata-rata persentil komponen yang aktif.</p>
+        <div id="pi-card" class="bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border">
+          <h4 class="font-black text-domino-black text-base mb-1">Perhitungan Indeks Performa (PI)</h4>
+          <p class="text-xs text-amber-800 font-medium mb-4">Pilih model, komponen yang ikut, dan bobotnya. Rumus dan pratinjau peringkat menyesuaikan otomatis sebelum disimpan.</p>
           ${(() => {
-            const f = piFlags(this.state.settings);
+            const d = this._piDraft || this.state.settings;
+            const f = piFlags(d), mode = piMode(d), w = piWeights(d);
+            const modeRow = (val, title, hint) => `
+              <label class="flex items-start gap-3 p-3 rounded-2xl border border-amber-100 bg-amber-50/40 has-[:checked]:border-domino-red has-[:checked]:bg-rose-50/60 cursor-pointer">
+                <input type="radio" name="pi-mode" id="pi-mode-${val}" value="${val}" ${mode === val ? 'checked' : ''} onchange="app.onPiToggle(this)" class="mt-1 accent-red-600 w-4 h-4 shrink-0">
+                <span class="min-w-0"><span class="block font-black text-sm text-domino-black">${title}</span><span class="block text-[11px] text-amber-800">${hint}</span></span>
+              </label>`;
             const rows = [
-              ['pi-use-s100', 's100', 'Ratus', 'Ratus Rate tinggi menaikkan PI.'],
-              ['pi-use-s1000', 's1000', 'Ribu', 'Ribu Rate tinggi menaikkan PI.'],
-              ['pi-use-loss', 'loss', 'Kalah', 'Loss Rate rendah menaikkan PI (dibalik: 100 − persentil).'],
-              ['pi-use-dom', 'dom', 'Dom (Menang)', 'Dom Rate tinggi menaikkan PI. Dicatat per game di Input Skor.']
+              ['pi-use-s100', 's100', 'pt-s100', 'Ratus', 'Ratus Rate tinggi menaikkan skor'],
+              ['pi-use-s1000', 's1000', 'pt-s1000', 'Ribu', 'Ribu Rate tinggi menaikkan skor'],
+              ['pi-use-dom', 'dom', 'pt-dom', 'Dom (menang)', 'Dom Rate tinggi menaikkan skor'],
+              ['pi-use-loss', 'loss', 'pt-loss', 'Kalah', 'Kalah mengurangi skor']
             ];
-            return `<div class="space-y-2.5">${rows.map(([id, key, label, hint]) => `
-              <label class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-amber-50/60 border border-amber-100 cursor-pointer">
-                <div class="min-w-0">
-                  <p class="font-black text-sm text-domino-black">${label}</p>
-                  <p class="text-[11px] text-amber-800">${hint}</p>
+            return `
+            <div class="space-y-2 mb-4">
+              ${modeRow('persentil', 'Persentil (peringkat)', 'Rata-rata peringkat tiap komponen. Satu kejadian langka bisa mengubah nilai cukup besar.')}
+              ${modeRow('poin', 'Poin setara Dom (disarankan)', 'Ratus dan Ribu dinilai sebagai kelipatan Dom (misalnya 1 Ratus = 6 Dom, 1 Ribu = 9 Dom), lalu dibagi jumlah game.')}
+            </div>
+            <div class="space-y-2.5">${rows.map(([id, key, wid, label, hint]) => `
+              <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-amber-50/60 border border-amber-100">
+                <label class="flex items-center gap-3 min-w-0 cursor-pointer flex-1">
+                  <span class="relative inline-flex items-center shrink-0">
+                    <input type="checkbox" id="${id}" ${f[key] ? 'checked' : ''} onchange="app.onPiToggle(this)" class="sr-only peer">
+                    <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-domino-red"></div>
+                  </span>
+                  <span class="min-w-0"><span class="block font-black text-sm text-domino-black">${label}</span><span class="block text-[11px] text-amber-800">${hint}</span></span>
+                </label>
+                <div class="pi-weight flex items-center gap-1.5 shrink-0 ${mode === 'poin' ? '' : 'opacity-40'}">
+                  <span class="text-[11px] font-black text-amber-900">${key === 'loss' ? '−' : '×'}</span>
+                  <input type="number" id="${wid}" inputmode="decimal" min="0" max="99" step="0.5" value="${w[key]}" ${mode === 'poin' ? '' : 'disabled'} onchange="app.onPiToggle(this)" aria-label="Bobot ${label}" class="w-16 h-10 bg-white border border-amber-200 rounded-xl text-center text-sm font-black text-domino-black">
                 </div>
-                <span class="relative inline-flex items-center shrink-0">
-                  <input type="checkbox" id="${id}" ${f[key] ? 'checked' : ''} onchange="app.onPiToggle(this)" class="sr-only peer">
-                  <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-domino-red"></div>
-                </span>
-              </label>`).join('')}</div>`;
+              </div>`).join('')}</div>`;
           })()}
+          <button type="button" onclick="app.applyPiPreset()" class="mt-3 w-full sm:w-auto px-4 h-11 sm:h-10 rounded-xl text-xs font-black text-amber-950 bg-amber-50 hover:bg-amber-100 border border-amber-300 border-dashed">✨ Pakai model poin: Dom 1 · Ratus 6 · Ribu 9 · Kalah −1</button>
           <div class="mt-4 p-3.5 rounded-2xl bg-domino-yellowLight border border-amber-200">
             <p class="text-[11px] font-black text-amber-900 uppercase tracking-wider mb-1">Rumus yang berlaku</p>
-            <p id="pi-formula-preview" class="text-sm font-black text-domino-black break-words">${this.esc(piFormulaText(this.state.settings))}</p>
+            <p id="pi-formula-preview" class="text-sm font-black text-domino-black break-words">${this.esc(piFormulaText(this._piDraft || this.state.settings))}</p>
           </div>
-          <p class="text-[11px] text-amber-800 mt-3">Berlaku untuk PI, peringkat, Domino Champion, MVP Hari Ini, dan Most Consistent pada tab Dashboard dan Statistik. Arsip Season memakai hasil yang tersimpan saat finalisasi. Minimal satu komponen harus aktif.</p>
-          <button onclick="app.savePiComponents()" class="mt-4 px-4 py-2 bg-domino-black text-white font-black text-xs rounded-xl shadow-pill">
-            Simpan Komponen PI
+          <div class="mt-4">
+            <p class="text-[11px] font-black text-amber-900 uppercase tracking-wider mb-2">Pratinjau peringkat season ini <span class="normal-case font-semibold text-amber-800">(baru, dibanding sekarang)</span></p>
+            <div id="pi-rank-preview" class="space-y-1.5">${this.piRankPreviewHtml(this._piDraft || this.state.settings)}</div>
+          </div>
+          <p class="text-[11px] text-amber-800 mt-3">Berlaku untuk PI, peringkat, Domino Champion, MVP Hari Ini, dan Most Consistent di Dashboard dan Statistik. Arsip Season memakai hasil yang tersimpan saat finalisasi. Minimal satu komponen harus aktif.</p>
+          <button onclick="app.savePiComponents()" class="mt-4 px-4 py-2.5 bg-domino-black text-white font-black text-xs rounded-xl shadow-pill">
+            Simpan Pengaturan PI
           </button>
         </div>
 
@@ -3159,10 +3185,37 @@ ${domAxis}
     });
   }
 
-  // Membaca saklar komponen PI dari layar
+  // Membaca pengaturan PI (model, saklar komponen, bobot) dari layar; yang tidak ada di layar memakai pengaturan tersimpan
   readPiToggles() {
-    const on = id => !!document.getElementById(id)?.checked;
-    return { pi_use_s100: on('pi-use-s100'), pi_use_s1000: on('pi-use-s1000'), pi_use_loss: on('pi-use-loss'), pi_use_dom: on('pi-use-dom') };
+    const el = id => document.getElementById(id);
+    const on = id => !!el(id)?.checked;
+    const cur = this.state.settings || {};
+    const num = (id, d) => { const v = el(id)?.value; const x = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(x) ? x : d; };
+    const w = piWeights(cur);
+    return {
+      pi_mode: el('pi-mode-poin') && on('pi-mode-poin') ? 'poin' : (el('pi-mode-persentil') && on('pi-mode-persentil') ? 'persentil' : piMode(cur)),
+      pi_use_s100: on('pi-use-s100'), pi_use_s1000: on('pi-use-s1000'), pi_use_loss: on('pi-use-loss'), pi_use_dom: on('pi-use-dom'),
+      pt_dom: num('pt-dom', w.dom), pt_s100: num('pt-s100', w.s100), pt_s1000: num('pt-s1000', w.s1000), pt_loss: num('pt-loss', w.loss)
+    };
+  }
+
+  // Pratinjau peringkat: model baru (draf di layar) dibanding model yang sedang berlaku
+  piRankPreviewHtml(draft) {
+    const run = st => calculateSeasonStats(this.state.current_season_id, this.state.players, this.state.matches, this.state.loss_events, this.state.special_events, { ...DEFAULT_SETTINGS, ...(this.state.settings || {}), ...st }).playerStats.filter(p => p.eligible_champion);
+    const now = run({});
+    const next = run(draft || {});
+    if (next.length < 2) return '<p class="text-xs text-amber-800 italic">Belum cukup pemain yang memenuhi syarat (minimal 2) untuk membandingkan peringkat.</p>';
+    const nowRank = Object.fromEntries(now.map((p, i) => [p.player_id, i + 1]));
+    return next.map((p, i) => {
+      const before = nowRank[p.player_id], diff = before - (i + 1);
+      const move = diff > 0 ? `<span class="text-emerald-600 font-black">▲${diff}</span>` : diff < 0 ? `<span class="text-domino-red font-black">▼${-diff}</span>` : '<span class="text-slate-400">–</span>';
+      return `<div class="flex items-center gap-2 text-xs px-3 py-2 rounded-xl ${i === 0 ? 'bg-domino-yellowLight border border-amber-200' : 'bg-amber-50/50'}">
+        <span class="w-5 font-black text-amber-900">${i + 1}</span>
+        <span class="flex-1 min-w-0 truncate font-black text-domino-black">${this.esc(p.display_name)}</span>
+        <span class="font-mono font-black text-domino-red">${p.performance_index}</span>
+        <span class="w-10 text-right" title="Peringkat sekarang: ${before}">${move}</span>
+      </div>`;
+    }).join('');
   }
 
   onPiToggle(el) {
@@ -3172,17 +3225,36 @@ ${domAxis}
       this.notify('Peringatan: Minimal satu komponen harus aktif.');
       return;
     }
+    this._piDraft = { ...this.state.settings, ...t };
     const box = document.getElementById('pi-formula-preview');
-    if (box) box.textContent = piFormulaText(this.readPiToggles());
+    if (box) box.textContent = piFormulaText(this._piDraft);
+    const prev = document.getElementById('pi-rank-preview');
+    if (prev) prev.innerHTML = this.piRankPreviewHtml(this._piDraft);
+    // bobot hanya berlaku di model poin
+    const poin = t.pi_mode === 'poin';
+    ['pt-dom', 'pt-s100', 'pt-s1000', 'pt-loss'].forEach(id => { const inp = document.getElementById(id); if (inp) { inp.disabled = !poin; if (inp.parentNode && inp.parentNode.classList) inp.parentNode.classList.toggle('opacity-40', !poin); } });
+  }
+
+  // Satu ketukan: model poin setara Dom (Dom 1, Ratus 6, Ribu 9, Kalah -1), semua komponen aktif. Belum tersimpan sebelum menekan Simpan.
+  applyPiPreset() {
+    const setC = (id, v) => { const e = document.getElementById(id); if (e) e.checked = v; };
+    const setV = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+    setC('pi-mode-poin', true); setC('pi-mode-persentil', false);
+    ['pi-use-s100', 'pi-use-s1000', 'pi-use-loss', 'pi-use-dom'].forEach(id => setC(id, true));
+    setV('pt-dom', 1); setV('pt-s100', 6); setV('pt-s1000', 9); setV('pt-loss', 1);
+    this.onPiToggle(null);
   }
 
   async savePiComponents() {
     const settings = this.readPiToggles();
-    const ok = await this.askFinal('Ubah komponen perhitungan', 'Rumus PI akan menjadi: ' + piFormulaText(settings) + '. Ini langsung mengubah PI, peringkat, Domino Champion, MVP Hari Ini, dan Most Consistent pada Dashboard dan Statistik. Arsip Season tidak berubah.');
+    const bad = ['pt_dom', 'pt_s100', 'pt_s1000', 'pt_loss'].find(k => !(settings[k] >= 0 && settings[k] <= 99));
+    if (bad) { this.notify('Peringatan: Bobot poin harus angka 0 sampai 99.'); return; }
+    const ok = await this.askFinal('Ubah perhitungan PI', 'Rumus PI akan menjadi: ' + piFormulaText(settings) + '. Ini langsung mengubah PI, peringkat, Domino Champion, MVP Hari Ini, dan Most Consistent pada Dashboard dan Statistik. Arsip Season tidak berubah.');
     if (!ok) return;
     const res = await this.cmd('update_settings', { settings }, { confirm: 'FINAL' });
     if (!res.ok) { this.showError(res); return; }
-    this.notify('✅ Komponen perhitungan diperbarui\n' + piFormulaText(this.state.settings));
+    this._piDraft = null;
+    this.notify('✅ Perhitungan PI diperbarui\n' + piFormulaText(this.state.settings));
     this.render();
   }
 

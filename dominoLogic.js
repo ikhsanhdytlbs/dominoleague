@@ -32,7 +32,13 @@ export const DEFAULT_SETTINGS = {
   pi_use_s100: true,
   pi_use_s1000: true,
   pi_use_loss: true,
-  pi_use_dom: false
+  pi_use_dom: false,
+  // Model PI: "persentil" (rata-rata peringkat, bawaan) atau "poin" (poin setara Dom: Dom 1, Ratus 6, Ribu 9, Kalah dikurangi)
+  pi_mode: "persentil",
+  pt_dom: 1,
+  pt_s100: 6,
+  pt_s1000: 9,
+  pt_loss: 1
 };
 
 /**
@@ -51,9 +57,19 @@ export function piFlags(settings) {
   return f;
 }
 
-/** Rumus PI dalam kalimat, otomatis menyesuaikan komponen yang aktif. */
+/** Rumus PI dalam kalimat, otomatis menyesuaikan model dan komponen yang aktif. */
 export function piFormulaText(settings) {
   const f = piFlags(settings);
+  if (piMode(settings) === 'poin') {
+    const w = piWeights(settings);
+    const plus = [];
+    if (f.dom) plus.push(`Dom×${w.dom}`);
+    if (f.s100) plus.push(`Ratus×${w.s100}`);
+    if (f.s1000) plus.push(`Ribu×${w.s1000}`);
+    const minus = f.loss ? `Kalah×${w.loss}` : '';
+    const body = (plus.length ? plus.join(' + ') : '') + (minus ? (plus.length ? ' − ' : '−') + minus : '');
+    return `Skor = (${body}) ÷ jumlah game; PI = skor diskalakan 0 sampai 100 antar pemain (tertinggi 100)`;
+  }
   const parts = [];
   if (f.s100) parts.push('Persentil Ratus');
   if (f.s1000) parts.push('Persentil Ribu');
@@ -72,6 +88,33 @@ export function computePI(pct, settings) {
   if (f.loss) vals.push(100 - pct.loss);
   if (f.dom) vals.push(pct.dom);
   return vals.reduce((a, b) => a + b, 0) / vals.length;
+}
+
+/** Model PI yang dipakai: "poin" (poin setara Dom) atau "persentil" (bawaan). */
+export function piMode(settings) {
+  return settings && settings.pi_mode === 'poin' ? 'poin' : 'persentil';
+}
+
+/** Bobot poin per kejadian (hanya dipakai model "poin"). Nilai tak valid kembali ke bawaan: Dom 1, Ratus 6, Ribu 9, Kalah 1. */
+export function piWeights(settings) {
+  const st = settings || {};
+  const n = (v, d) => { if (v === null || v === undefined || v === '') return d; const x = Number(v); return Number.isFinite(x) && x >= 0 ? x : d; };
+  return { dom: n(st.pt_dom, 1), s100: n(st.pt_s100, 6), s1000: n(st.pt_s1000, 9), loss: n(st.pt_loss, 1) };
+}
+
+/** Total poin satu pemain: Dom x bobot + Ratus x bobot + Ribu x bobot - Kalah x bobot (hanya komponen aktif). */
+export function pointScore(c, settings) {
+  const f = piFlags(settings), w = piWeights(settings);
+  return (f.dom ? (c.dom || 0) * w.dom : 0) + (f.s100 ? (c.s100 || 0) * w.s100 : 0)
+    + (f.s1000 ? (c.s1000 || 0) * w.s1000 : 0) - (f.loss ? (c.loss || 0) * w.loss : 0);
+}
+
+/** Skala 0 sampai 100 antar pemain: terendah 0, tertinggi 100, semua sama menjadi 50. */
+export function scaleScores(values) {
+  if (!values.length) return [];
+  const min = Math.min(...values), max = Math.max(...values);
+  if (max === min) return values.map(() => 50);
+  return values.map(v => ((v - min) / (max - min)) * 100);
 }
 
 /**
@@ -142,6 +185,8 @@ export function calculateSeasonStats(seasonId, players, matches, lossEvents, spe
     const s1000Rate = totalMatches > 0 ? (totalS1000 / totalMatches) * 100 : 0;
     const lossRate = totalMatches > 0 ? (totalLoss / totalMatches) * 100 : 0;
     const domRate = totalMatches > 0 ? (totalDom / totalMatches) * 100 : 0;
+    const scorePoints = pointScore({ dom: totalDom, s100: totalS100, s1000: totalS1000, loss: totalLoss }, settings);
+    const scorePerGame = totalMatches > 0 ? scorePoints / totalMatches : 0;
     const participationRate = totalSeasonMatches > 0 ? (totalMatches / totalSeasonMatches) * 100 : 0;
     
     // Worst Record per sesi di season ini
@@ -185,6 +230,8 @@ export function calculateSeasonStats(seasonId, players, matches, lossEvents, spe
       total_s1000: totalS1000,
       total_dom: totalDom,
       dom_rate: Number(domRate.toFixed(2)),
+      score_points: Number(scorePoints.toFixed(2)),
+      score_per_game: Number(scorePerGame.toFixed(3)),
       s100_rate: Number(s100Rate.toFixed(2)),
       s1000_rate: Number(s1000Rate.toFixed(2)),
       loss_rate: Number(lossRate.toFixed(2)),
@@ -205,7 +252,11 @@ export function calculateSeasonStats(seasonId, players, matches, lossEvents, spe
   // Hitung Performance Index Domino Champion untuk pemain yang memenuhi syarat
   const eligiblePlayers = playerStats.filter(p => p.eligible_champion);
   
-  if (eligiblePlayers.length >= 2) {
+  if (eligiblePlayers.length >= 2 && piMode(settings) === 'poin') {
+    // Model poin: skor per game (poin setara Dom) diskalakan 0 sampai 100 antar pemain yang memenuhi syarat
+    const scaled = scaleScores(eligiblePlayers.map(p => p.score_per_game));
+    eligiblePlayers.forEach((p, i) => { p.performance_index = Number(scaled[i].toFixed(2)); });
+  } else if (eligiblePlayers.length >= 2) {
     const s100Rates = eligiblePlayers.map(p => p.s100_rate);
     const s1000Rates = eligiblePlayers.map(p => p.s1000_rate);
     const lossRates = eligiblePlayers.map(p => p.loss_rate);
@@ -279,7 +330,12 @@ export function calculateConsistency(playerStats, seasonMatches, lossEvents, spe
       // Hanya komponen yang aktif di pengaturan yang ikut.
       const f = piFlags(settings);
       const dRate = (sesDom / sesMatches.length) * 100;
-      sessionIndexes.push((f.s100 ? sRate : 0) + (f.s1000 ? 2 * mRate : 0) - (f.loss ? lRate : 0) + (f.dom ? dRate : 0));
+      if (piMode(settings) === 'poin') {
+        // Model poin: indeks sesi = poin setara Dom per game pada sesi itu
+        sessionIndexes.push(pointScore({ dom: sesDom, s100: sesS100, s1000: sesS1000, loss: sesLoss }, settings) / sesMatches.length);
+      } else {
+        sessionIndexes.push((f.s100 ? sRate : 0) + (f.s1000 ? 2 * mRate : 0) - (f.loss ? lRate : 0) + (f.dom ? dRate : 0));
+      }
     });
     
     if (sessionIndexes.length >= 2) {
@@ -656,6 +712,7 @@ export function calculateDailyMVP(seasonId, date, players, matches, sessions, lo
       ratus_rate: games ? (ratus / games) * 100 : 0,
       ribu_rate: games ? (ribu / games) * 100 : 0,
       loss_rate: games ? (loss / games) * 100 : 0,
+      score_per_game: games ? pointScore({ dom, s100: ratus, s1000: ribu, loss }, settings) / games : 0,
       performance_index: 0
     };
   }).filter(s => s.games > 0);
@@ -665,7 +722,11 @@ export function calculateDailyMVP(seasonId, date, players, matches, sessions, lo
   result.threshold = Math.min(minGames, maxGames);
   const qualified = stats.filter(s => s.games >= result.threshold);
 
-  if (qualified.length >= 2) {
+  if (qualified.length >= 2 && piMode(settings) === 'poin') {
+    const scaled = scaleScores(qualified.map(s => s.score_per_game));
+    qualified.forEach((s, i) => { s.performance_index = Number(scaled[i].toFixed(2)); });
+    result.comparable = true;
+  } else if (qualified.length >= 2) {
     const pR = calculatePercentiles(qualified.map(s => s.ratus_rate));
     const pB = calculatePercentiles(qualified.map(s => s.ribu_rate));
     const pL = calculatePercentiles(qualified.map(s => s.loss_rate));

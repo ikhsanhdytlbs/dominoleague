@@ -729,6 +729,24 @@ COMMANDS.update_settings = async ctx => {
     const merged = { ...db.settings, ...out };
     if (!(merged.pi_use_s100 || merged.pi_use_s1000 || merged.pi_use_loss || merged.pi_use_dom)) fail(400, 'BAD_SETTING', 'Minimal satu komponen perhitungan harus aktif.');
   }
+  // Model PI: "persentil" atau "poin" (poin setara Dom: bobot Dom, Ratus, Ribu, Kalah)
+  if ('pi_mode' in s) {
+    if (s.pi_mode !== 'persentil' && s.pi_mode !== 'poin') fail(400, 'BAD_SETTING', 'Model PI harus "persentil" atau "poin".');
+    out.pi_mode = s.pi_mode;
+  }
+  ['pt_dom', 'pt_s100', 'pt_s1000', 'pt_loss'].forEach(k => {
+    if (!(k in s)) return;
+    const v = Number(s[k]);
+    if (!Number.isFinite(v) || v < 0 || v > 99) fail(400, 'BAD_SETTING', 'Bobot poin harus angka 0 sampai 99.');
+    out[k] = Number(v.toFixed(2));
+  });
+  if (['pi_mode', 'pt_dom', 'pt_s100', 'pt_s1000', 'pt_loss'].some(k => k in out)) {
+    const m = { ...db.settings, ...out };
+    const f = L.piFlags(m), w = L.piWeights(m);
+    if (L.piMode(m) === 'poin' && !((f.dom && w.dom > 0) || (f.s100 && w.s100 > 0) || (f.s1000 && w.s1000 > 0) || (f.loss && w.loss > 0))) {
+      fail(400, 'BAD_SETTING', 'Model poin butuh minimal satu komponen aktif dengan bobot lebih dari 0.');
+    }
+  }
   if ('auto_sync_sheets' in s) out.auto_sync_sheets = !!s.auto_sync_sheets;
   if ('sheets_webhook_url' in s) {
     const u = String(s.sheets_webhook_url || '').trim();

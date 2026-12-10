@@ -56,6 +56,18 @@ r = await cmd(tkB, 'update_settings', { settings: { pi_use_s100: false, pi_use_s
 t('semua komponen dimatikan ditolak', r.code === 'BAD_SETTING', r);
 r = await cmd(tkB, 'update_settings', { settings: { pi_use_dom: false } }, { confirm: 'FINAL' }); s = await state(tkB);
 t('Dom dimatikan lagi', r.ok && s.settings.pi_use_dom === false);
+// ---- model poin setara Dom (Dom 1, Ratus 6, Ribu 9)
+r = await cmd(tkB, 'update_settings', { settings: { pi_mode: 'poin' } }); t('ganti model PI tanpa FINAL ditolak', r.code === 'NEED_FINAL', r);
+r = await cmd(tkB, 'update_settings', { settings: { pi_mode: 'ngawur' } }, { confirm: 'FINAL' }); t('model PI tidak dikenal ditolak', r.code === 'BAD_SETTING', r);
+r = await cmd(tkB, 'update_settings', { settings: { pt_s100: 100 } }, { confirm: 'FINAL' }); t('bobot di atas 99 ditolak', r.code === 'BAD_SETTING', r);
+r = await cmd(tkB, 'update_settings', { settings: { pt_s1000: -1 } }, { confirm: 'FINAL' }); t('bobot negatif ditolak', r.code === 'BAD_SETTING', r);
+r = await cmd(tkB, 'update_settings', { settings: { pt_dom: 'abc' } }, { confirm: 'FINAL' }); t('bobot bukan angka ditolak', r.code === 'BAD_SETTING', r);
+r = await cmd(tkB, 'update_settings', { settings: { pi_mode: 'poin', pi_use_dom: true, pt_dom: 1, pt_s100: 6, pt_s1000: 9, pt_loss: 1 } }, { confirm: 'FINAL' }); s = await state(tkB);
+t('model poin dengan bobot 1/6/9/1 diterima dan tersimpan', r.ok && s.settings.pi_mode === 'poin' && s.settings.pt_s100 === 6 && s.settings.pt_s1000 === 9 && s.settings.pt_dom === 1 && s.settings.pi_use_dom === true, s.settings);
+r = await cmd(tkB, 'update_settings', { settings: { pt_dom: 0, pt_s100: 0, pt_s1000: 0, pt_loss: 0 } }, { confirm: 'FINAL' }); t('model poin dengan semua bobot 0 ditolak', r.code === 'BAD_SETTING', r);
+r = await cmd(tkB, 'update_settings', { settings: { pt_s100: 5.5 } }, { confirm: 'FINAL' }); s = await state(tkB); t('bobot desimal diterima', r.ok && s.settings.pt_s100 === 5.5, s.settings.pt_s100);
+r = await cmd(tkB, 'update_settings', { settings: { pi_mode: 'persentil', pi_use_dom: false, pt_s100: 6 } }, { confirm: 'FINAL' }); s = await state(tkB);
+t('kembali ke model persentil', r.ok && s.settings.pi_mode === 'persentil' && s.settings.pi_use_dom === false && s.settings.pt_s100 === 6);
 r = await cmd(tkB, 'delete_match', { match_id: domMatch }, { mode: 'direct' }); s = await state(tkB);
 t('hapus game: event Dom ikut terhapus', (r.ok || r.code === 'NEEDS_APPROVAL') && (r.code === 'NEEDS_APPROVAL' || !s.special_events.some(e => e.match_id === domMatch)), r);
 

@@ -231,7 +231,7 @@ app.askFinal = askedBefore2; app.closeModal();
 
   app.state.current_tab = 'settings'; app.renderSettings();
   const sv = els['view-settings'].innerHTML;
-  t('Pengaturan: kartu komponen PI dengan empat saklar dan rumus', sv.includes('Komponen Perhitungan Indeks Performa') && ['pi-use-s100', 'pi-use-s1000', 'pi-use-loss', 'pi-use-dom'].every(id => sv.includes(`id="${id}"`)) && sv.includes('PI = (Persentil Ratus + Persentil Ribu + (100 − Persentil Kalah)) ÷ 3'));
+  t('Pengaturan: kartu komponen PI dengan empat saklar dan rumus', sv.includes('Perhitungan Indeks Performa (PI)') && ['pi-use-s100', 'pi-use-s1000', 'pi-use-loss', 'pi-use-dom'].every(id => sv.includes(`id="${id}"`)) && sv.includes('PI = (Persentil Ratus + Persentil Ribu + (100 − Persentil Kalah)) ÷ 3'));
   const setChecked = (a, b, c, d) => { inputs['pi-use-s100'] = { checked: a }; inputs['pi-use-s1000'] = { checked: b }; inputs['pi-use-loss'] = { checked: c }; inputs['pi-use-dom'] = { checked: d }; };
   inputs['pi-formula-preview'] = { textContent: '' };
   setChecked(true, true, true, true); app.onPiToggle(inputs['pi-use-dom']);
@@ -248,6 +248,45 @@ app.askFinal = askedBefore2; app.closeModal();
   setChecked(true, true, true, false); await app.savePiComponents(); app.askFinal = askedB;
   t('Dom dimatikan lagi lewat layar', app.state.settings.pi_use_dom === false);
   ['pi-use-s100', 'pi-use-s1000', 'pi-use-loss', 'pi-use-dom', 'pi-formula-preview'].forEach(k => delete inputs[k]);
+}
+
+// ---- model poin setara Dom di Pengaturan ----
+{
+  app.state.current_tab = 'settings'; app.renderSettings();
+  const sv = els['view-settings'].innerHTML;
+  t('Pengaturan PI: pilihan model Persentil dan Poin setara Dom, empat bobot, tombol model poin', sv.includes('id="pi-mode-persentil"') && sv.includes('id="pi-mode-poin"') && ['pt-dom', 'pt-s100', 'pt-s1000', 'pt-loss'].every(id => sv.includes(`id="${id}"`)) && sv.includes('Dom 1 · Ratus 6 · Ribu 9 · Kalah −1') && sv.includes('id="pi-rank-preview"'));
+  t('bobot bawaan di layar: Ratus 6, Ribu 9, Dom 1, Kalah 1 (dinonaktifkan di model persentil)', /id="pt-s100"[^>]*value="6"[^>]*disabled/.test(sv) && /id="pt-s1000"[^>]*value="9"/.test(sv) && /id="pt-dom"[^>]*value="1"/.test(sv));
+  const put = (id, o) => { inputs[id] = o; };
+  put('pi-mode-poin', { checked: false }); put('pi-mode-persentil', { checked: true });
+  ['pi-use-s100', 'pi-use-s1000', 'pi-use-loss', 'pi-use-dom'].forEach(id => put(id, { checked: false }));
+  ['pt-dom', 'pt-s100', 'pt-s1000', 'pt-loss'].forEach(id => put(id, { value: '1', disabled: true, parentNode: { classList: { toggle() {} } } }));
+  put('pi-formula-preview', { textContent: '' }); put('pi-rank-preview', { innerHTML: '' });
+  const origSeason = app.state.current_season_id, busy = app.state.seasons.find(x => app.state.matches.filter(m => m.season_id === x.season_id).length >= 10);
+  if (busy) app.state.current_season_id = busy.season_id;
+  app.applyPiPreset();
+  t('tombol model poin mengisi model, saklar, dan bobot 1/6/9/1', inputs['pi-mode-poin'].checked === true && inputs['pi-use-dom'].checked === true && inputs['pi-use-loss'].checked === true && inputs['pt-s100'].value === 6 && inputs['pt-s1000'].value === 9 && inputs['pt-dom'].value === 1 && inputs['pt-loss'].value === 1);
+  t('rumus pratinjau menjadi model poin', inputs['pi-formula-preview'].textContent === 'Skor = (Dom×1 + Ratus×6 + Ribu×9 − Kalah×1) ÷ jumlah game; PI = skor diskalakan 0 sampai 100 antar pemain (tertinggi 100)', inputs['pi-formula-preview'].textContent);
+  t('bobot aktif di model poin (tidak lagi dinonaktifkan)', ['pt-dom', 'pt-s100', 'pt-s1000', 'pt-loss'].every(id => inputs[id].disabled === false));
+  t('pratinjau peringkat terisi dengan baris pemain dan panah naik/turun', inputs['pi-rank-preview'].innerHTML.includes('font-mono font-black text-domino-red') && /▲|▼|–/.test(inputs['pi-rank-preview'].innerHTML), inputs['pi-rank-preview'].innerHTML.slice(0, 200));
+  app.state.current_season_id = origSeason;
+  put('pt-s100', { value: '5,5' }); app.onPiToggle(inputs['pt-s100']);
+  t('bobot desimal (koma) dibaca dan masuk rumus', inputs['pi-formula-preview'].textContent.includes('Ratus×5.5'), inputs['pi-formula-preview'].textContent);
+  put('pt-s100', { value: '150' }); alerts = []; const askB = app.askFinal; app.askFinal = async () => true;
+  await app.savePiComponents();
+  t('bobot di luar 0 sampai 99 ditolak sebelum dikirim', alerts.at(-1) && alerts.at(-1).includes('0 sampai 99') && app.state.settings.pi_mode !== 'poin', alerts);
+  put('pt-s100', { value: '6' }); await app.savePiComponents();
+  t('simpan model poin: tersimpan di server dan jadi pengaturan berlaku', app.state.settings.pi_mode === 'poin' && app.state.settings.pt_s100 === 6 && app.state.settings.pt_s1000 === 9 && app.state.settings.pi_use_dom === true, app.state.settings);
+  const cols = app.statsColumns();
+  t('Statistik model poin: kolom Poin dan Skor/Game muncul', cols.abs.some(c => c.label === 'Poin') && cols.rate.some(c => c.label === 'Skor/Game' && c.suffix === ''), cols.abs.map(c => c.label).concat(cols.rate.map(c => c.label)));
+  app.renderStats(); const st = els['view-stats'].innerHTML;
+  t('tabel Statistik model poin: rumus tampil, kolom Skor/Game tanpa tanda persen', st.includes('Skor = (Dom×1 + Ratus×6 + Ribu×9 − Kalah×1)') && st.includes('>Skor/Game<') && st.includes('>Poin<'));
+  app.state.settings = { ...app.state.settings, pi_mode: 'poin' }; 
+  // kembalikan ke model persentil bawaan
+  put('pi-mode-poin', { checked: false }); put('pi-mode-persentil', { checked: true }); put('pi-use-dom', { checked: false });
+  put('pi-use-s100', { checked: true }); put('pi-use-s1000', { checked: true }); put('pi-use-loss', { checked: true });
+  await app.savePiComponents(); app.askFinal = askB;
+  t('kembali ke model persentil bawaan', app.state.settings.pi_mode === 'persentil' && app.state.settings.pi_use_dom === false && !app.statsColumns().abs.some(c => c.label === 'Poin'));
+  ['pi-mode-poin', 'pi-mode-persentil', 'pi-use-s100', 'pi-use-s1000', 'pi-use-loss', 'pi-use-dom', 'pt-dom', 'pt-s100', 'pt-s1000', 'pt-loss', 'pi-formula-preview', 'pi-rank-preview'].forEach(k => delete inputs[k]);
 }
 
 // ---- tabel, kartu, dan cincin mengikuti komponen yang aktif ----
