@@ -87,6 +87,20 @@ r = await cmd(tkB, 'edit_match', { match_id: g4, session_id: 'SES004', players: 
 t('edit game: 4 pemain menjadi 5 pemain (tamu bergantian)', r.ok && s.matches.find(x => x.match_id === g4).players.length === 5 && s.loss_events.some(e => e.match_id === g4 && e.player_id === 'PL07'), r);
 r = await cmd(tkB, 'edit_match', { match_id: g4, session_id: 'SES004', players: ['PL01', 'PL02', 'PL03'], losses: {}, ratus: {}, ribu: {}, dom: {}, notes: '' }, { mode: 'direct' }); t('edit game menjadi 3 pemain ditolak', r.code === 'BAD_PLAYERS', r);
 
+// ---- ubah nama season (hanya season berjalan, ketik FINAL)
+s = await state(tkB); const oldSeasonName = s.seasons.find(x => x.season_id === 'SSN-2026-S2').season_name;
+r = await cmd(tkB, 'rename_season', { season_id: 'SSN-2026-S2', name: 'Season 2 - Desember 2026' }); t('ubah nama season tanpa FINAL ditolak', r.code === 'NEED_FINAL', r);
+r = await cmd(tkB, 'rename_season', { season_id: 'SSN-2026-S2', name: 'ab' }, { confirm: 'FINAL' }); t('nama season terlalu pendek ditolak', r.code === 'BAD_NAME', r);
+r = await cmd(tkB, 'rename_season', { season_id: 'SSN-2026-S2', name: '   ' }, { confirm: 'FINAL' }); t('nama season kosong ditolak', r.code === 'BAD_NAME', r);
+r = await cmd(tkB, 'rename_season', { season_id: 'SSN-9999-S9', name: 'Season Hantu' }, { confirm: 'FINAL' }); t('season tidak dikenal ditolak', r.code === 'NO_SEASON', r);
+r = await cmd(tkB, 'rename_season', { season_id: 'SSN-2026-S2', name: oldSeasonName }, { confirm: 'FINAL' }); t('nama yang sama ditolak', r.code === 'SAME_NAME', r);
+const otherSeason = s.seasons.find(x => x.season_id !== 'SSN-2026-S2');
+if (otherSeason) { r = await cmd(tkB, 'rename_season', { season_id: 'SSN-2026-S2', name: otherSeason.season_name.toUpperCase() }, { confirm: 'FINAL' }); t('nama kembar dengan season lain ditolak (tanpa peduli huruf besar)', r.code === 'NAME_TAKEN', r); }
+if (otherSeason && otherSeason.status !== 'active') { r = await cmd(tkB, 'rename_season', { season_id: otherSeason.season_id, name: 'Nama Baru Arsip' }, { confirm: 'FINAL' }); t('season final dikunci, namanya tidak bisa diubah', r.code === 'SEASON_LOCKED', r); }
+r = await cmd(tkB, 'rename_season', { season_id: 'SSN-2026-S2', name: '  Season 2 -   Desember 2026  ' }, { confirm: 'FINAL' }); s = await state(tkB);
+t('nama season diubah (spasi dirapikan) dan tercatat di Riwayat', r.ok && s.seasons.find(x => x.season_id === 'SSN-2026-S2').season_name === 'Season 2 - Desember 2026' && s.audit_log[0].action === 'rename_season' && s.audit_log[0].summary.includes('Desember 2026'), s.audit_log[0]);
+r = await cmd(tkB, 'rename_season', { season_id: 'SSN-2026-S2', name: oldSeasonName }, { confirm: 'FINAL' }); t('nama dikembalikan seperti semula (agar uji berikutnya tetap sama)', r.ok);
+
 // ---- cadangan otomatis server
 r = await cmd(tkB, 'finalize_season', { season_id: 'SSN-2026-S2' }, { confirm: 'FINAL' }); t('aksi penting (finalisasi) membuat cadangan', r.ok, r);
 r = await cmd(tkB, 'list_backups'); t('daftar cadangan tanpa kata sandi ditolak', r.code === 'BAD_MODE', r);

@@ -150,6 +150,7 @@ Siapa boleh apa:
 | Reset PIN, unduh cadangan JSON | Kata sandi paksa dan alasan |
 | Lihat daftar dan pulihkan Cadangan Otomatis Server (40 salinan) | Kata sandi paksa; memulihkan juga wajib ketik FINAL; PIN semua pemain kembali ke bawaan; tercatat PAKSA |
 | Hapus pemain tanpa riwayat | Ketik "FINAL" |
+| Ubah nama season yang sedang berjalan (Pengaturan, kartu Nama Season) | Ketik "FINAL"; season final dikunci (`SEASON_LOCKED`), buka kunci dulu bila perlu |
 | Ubah komponen perhitungan PI (Ratus, Ribu, Kalah, Dom) | Ketik "FINAL" |
 | Pengaturan sinkronisasi Google Sheets: saklar Auto-Sync, simpan URL webhook, Uji Koneksi, Sinkronkan Seluruh Data | Kata sandi paksa saja (tanpa alasan, tanpa FINAL); tercatat PAKSA di Riwayat untuk perubahan pengaturan |
 | Finalisasi, buka kunci season, reset ke data asli, muat demo, impor data lama, ubah ambang batas minimal | Ketik "FINAL" (kalimat di kotak: Jika Anda yakin dengan perubahan, ketik "FINAL" di box bawah ini) |
@@ -189,9 +190,9 @@ Endpoint (Edge Function menentukan rute dari segmen terakhir alamat; server Node
 - `POST login` dengan `{pin}` memberi `{ok, token, player}`
 - `POST logout`
 - `GET state?rev=N` memberi state penuh, atau `{unchanged:true}`; butuh header `X-Session` (`Authorization: Bearer` diterima sebagai cadangan)
-- `POST command` dengan `{command, payload, mode?, password?, reason?, confirm?}`; balasan `{ok, data, state}`. Pada galat, balasan membawa `code` dan `error` (dan `state` terbaru). Kode yang sering: `AUTH`, `BAD_PIN`, `LOCKED`, `NEEDS_APPROVAL`, `NEED_FINAL`, `BAD_PASSWORD`, `FORCE_DISABLED`, `REASON_REQUIRED`, `SEASON_LOCKED`, `SESSION_HAS_GAMES`, `PENDING_EXISTS`, `SELF_VOTE`, `NOT_ELIGIBLE`, `ALREADY_VOTED`, `NOT_PENDING`, `SESSION_CLOSED`, `BAD_MODE`, `SELF`, `HAS_HISTORY`, `MIN_PLAYERS`, `NO_BACKUP`, `RATE`.
+- `POST command` dengan `{command, payload, mode?, password?, reason?, confirm?}`; balasan `{ok, data, state}`. Pada galat, balasan membawa `code` dan `error` (dan `state` terbaru). Kode yang sering: `AUTH`, `BAD_PIN`, `LOCKED`, `NEEDS_APPROVAL`, `NEED_FINAL`, `BAD_PASSWORD`, `FORCE_DISABLED`, `REASON_REQUIRED`, `SEASON_LOCKED`, `SESSION_HAS_GAMES`, `PENDING_EXISTS`, `SELF_VOTE`, `NOT_ELIGIBLE`, `ALREADY_VOTED`, `NOT_PENDING`, `SESSION_CLOSED`, `BAD_MODE`, `SELF`, `HAS_HISTORY`, `MIN_PLAYERS`, `NO_BACKUP`, `RATE`, `NAME_TAKEN`, `SAME_NAME`, `SEASON_LOCKED`.
 
-Perintah (`COMMANDS`): `add_match`, `edit_match`, `delete_match`, `restore_match`, `vote`, `cancel_proposal`, `add_session`, `edit_session`, `delete_session`, `toggle_session`, `add_player`, `rename_player`, `toggle_player`, `change_pin`, `reset_pin`, `export_all`, `list_backups`, `restore_backup`, `delete_player`, `create_season`, `finalize_season`, `reopen_season`, `update_settings`, `reset_real`, `load_demo`, `import_legacy`. Ditambah `ping_sheets` dan `sync_sheets` (tanpa mengubah data; keduanya wajib `mode: force` dengan kata sandi). `update_settings` untuk kunci sinkronisasi (`auto_sync_sheets`, `sheets_webhook_url`) juga wajib `mode: force`; untuk ambang batas cukup `confirm: FINAL`. Kode galat baru: `BAD_MODE` bila mode paksa tidak dikirim.
+Perintah (`COMMANDS`): `add_match`, `edit_match`, `delete_match`, `restore_match`, `vote`, `cancel_proposal`, `add_session`, `edit_session`, `delete_session`, `toggle_session`, `add_player`, `rename_player`, `toggle_player`, `change_pin`, `reset_pin`, `export_all`, `list_backups`, `restore_backup`, `delete_player`, `rename_season`, `create_season`, `finalize_season`, `reopen_season`, `update_settings`, `reset_real`, `load_demo`, `import_legacy`. Ditambah `ping_sheets` dan `sync_sheets` (tanpa mengubah data; keduanya wajib `mode: force` dengan kata sandi). `update_settings` untuk kunci sinkronisasi (`auto_sync_sheets`, `sheets_webhook_url`) juga wajib `mode: force`; untuk ambang batas cukup `confirm: FINAL`. Kode galat baru: `BAD_MODE` bila mode paksa tidak dikirim.
 
 Mode pada perintah ubah game: `direct` (koreksi cepat pembuat), `propose` (usulan), `force` (kata sandi paksa).
 
@@ -288,8 +289,8 @@ node scripts/smoke-test.mjs https://<REF>.supabase.co/functions/v1/api --origin 
 
 Perintah: `npm test` menjalankan semua suite pada dua target: `node` (server Node) dan `edge` (Edge Function dengan Supabase tiruan). Jumlah pemeriksaan pada uji terakhir (semua lulus):
 
-- Target node: `mvp` 50, `server` 77, `admin` 55, `sessions` 27, `initial-data` 5, `client-login` 60, `client-features` 148, `dashboard` 53, `modals` 93.
-- Target edge: `server` 74 (tiga uji khusus file statis dilewati), `admin` 55, `sessions` 27, `initial-data` 5, `client-login` 60, `client-features` 148, `dashboard` 53, `modals` 93, `keys` 15 (kunci Supabase format baru dan lama).
+- Target node: `mvp` 50, `server` 77, `admin` 64, `sessions` 27, `initial-data` 5, `client-login` 60, `client-features` 156, `dashboard` 53, `modals` 93.
+- Target edge: `server` 74 (tiga uji khusus file statis dilewati), `admin` 64, `sessions` 27, `initial-data` 5, `client-login` 60, `client-features` 156, `dashboard` 53, `modals` 93, `keys` 15 (kunci Supabase format baru dan lama).
 - Uji browser sungguhan di Chromium (`bash test/e2e-browser.sh`, butuh Python dan Playwright): 38 lulus pada skenario normal (tampilan dan API di dua alamat berbeda, dua "HP" saling melihat perubahan, pengesahan lintas perangkat, menu samping, pop-up, dashboard tanpa NaN) dan 3 lulus pada skenario CORS salah (browser memblokir dengan pesan jelas).
 - Uji asap terhadap deployment asli: 18 lulus.
 

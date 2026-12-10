@@ -250,6 +250,32 @@ app.askFinal = askedBefore2; app.closeModal();
   ['pi-use-s100', 'pi-use-s1000', 'pi-use-loss', 'pi-use-dom', 'pi-formula-preview'].forEach(k => delete inputs[k]);
 }
 
+// ---- ubah nama season di Pengaturan ----
+{
+  const sid = app.state.current_season_id, getSn = () => app.state.seasons.find(x => x.season_id === sid), keepName = getSn().season_name;
+  const askB = app.askFinal; let asked = ''; app.askFinal = async (ti, msg) => { asked = msg; return true; };
+  // season final: nama dikunci di layar dan di server
+  app.state.current_tab = 'settings'; app.renderSettings(); let sv = els['view-settings'].innerHTML;
+  t('season final: nama dikunci, tanpa kotak isian, dengan penjelasan buka kunci', getSn().status === 'finalized' && sv.includes('id="season-name-card"') && !sv.includes('id="setting-season-name"') && sv.includes('dikunci') && sv.includes('buka kunci season'));
+  // buka kunci agar bisa diubah
+  let rr = await app.cmd('reopen_season', { season_id: sid }, { confirm: 'FINAL' });
+  app.state.current_tab = 'settings'; app.renderSettings(); sv = els['view-settings'].innerHTML;
+  t('season berjalan: kartu Nama Season dengan kotak isian dan tombol Simpan Nama', rr.ok && sv.includes('id="season-name-card"') && sv.includes('id="setting-season-name"') && sv.includes('app.saveSeasonName()') && sv.includes('maxlength="80"'));
+  inputs['setting-season-name'] = { value: 'ab' }; alerts = []; await app.saveSeasonName();
+  t('nama terlalu pendek ditolak sebelum dikirim', alerts.at(-1) && alerts.at(-1).includes('minimal 3 huruf') && asked === '', alerts);
+  inputs['setting-season-name'] = { value: keepName }; alerts = []; await app.saveSeasonName();
+  t('nama sama dengan yang sekarang tidak dikirim', alerts.at(-1) && alerts.at(-1).includes('sama') && asked === '', alerts);
+  inputs['setting-season-name'] = { value: '  Musim Uji   Baru  ' }; await app.saveSeasonName();
+  t('simpan nama: minta FINAL menyebut nama lama dan baru; tersimpan (spasi dirapikan)', asked.includes(keepName) && asked.includes('Musim Uji Baru') && getSn().season_name === 'Musim Uji Baru', asked);
+  inputs['setting-season-name'] = { value: keepName }; await app.saveSeasonName();
+  t('nama dikembalikan seperti semula', getSn().season_name === keepName);
+  rr = await app.cmd('finalize_season', { season_id: sid }, { confirm: 'FINAL' });
+  t('season difinalisasi lagi (uji berikutnya tetap sama)', rr.ok && getSn().status === 'finalized', rr);
+  inputs['setting-season-name'] = { value: 'Nama Lain Lagi' }; alerts = []; await app.saveSeasonName();
+  t('season final: server menolak dan pesan jelas tampil', getSn().season_name === keepName && alerts.at(-1) && alerts.at(-1).includes('dikunci'), alerts);
+  app.askFinal = askB; delete inputs['setting-season-name']; app.renderSettings();
+}
+
 // ---- model poin setara Dom di Pengaturan ----
 {
   app.state.current_tab = 'settings'; app.renderSettings();

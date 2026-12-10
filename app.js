@@ -2975,6 +2975,21 @@ ${domAxis}
     this.openNewSessionModal();
   }
 
+  async saveSeasonName() {
+    const sn = this.state.seasons.find(x => x.season_id === this.state.current_season_id);
+    if (!sn) return;
+    const name = (document.getElementById('setting-season-name')?.value || '').trim().replace(/\s+/g, ' ');
+    if (name.length < 3) { this.notify('Peringatan: Nama season minimal 3 huruf.'); return; }
+    if (name === sn.season_name) { this.notify('Nama season sama dengan yang sekarang.'); return; }
+    const ok = await this.askFinal('Ubah nama season', `Nama "${sn.season_name}" akan menjadi "${name}". Nama baru tampil di header, arsip, dan piagam.`);
+    if (!ok) return;
+    const res = await this.cmd('rename_season', { season_id: sn.season_id, name }, { confirm: 'FINAL' });
+    if (!res.ok) { this.showError(res); return; }
+    this.notify('✅ Nama season diubah\n' + name);
+    this.renderHeader();
+    this.render();
+  }
+
   async reopenSeason() {
     const season = this.state.seasons.find(s => s.season_id === this.state.current_season_id);
     if (!season || season.status !== 'finalized') return;
@@ -2995,6 +3010,27 @@ ${domAxis}
           <h3 class="text-xl font-black text-domino-black tracking-tight">Pengaturan Liga & Auto-Sync Google Sheets</h3>
           <p class="text-xs text-amber-800 font-medium mt-1">Konfigurasi URL Webhook Google Apps Script, ambang batas, dan dataset.</p>
         </div>
+
+        ${(() => {
+          const sn = this.state.seasons.find(x => x.season_id === this.state.current_season_id);
+          if (!sn) return '';
+          const editable = sn.status === 'active';
+          return `
+        <div id="season-name-card" class="bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border">
+          <h4 class="font-black text-domino-black text-base mb-1">Nama Season</h4>
+          <p class="text-xs text-amber-800 font-medium mb-4">Nama tampil di header, Arsip Season, dan Piagam Penghargaan.</p>
+          ${editable ? `
+          <label for="setting-season-name" class="block text-[11px] font-black text-amber-950 uppercase tracking-wider mb-1.5">Nama season yang sedang berjalan</label>
+          <div class="flex flex-col sm:flex-row gap-2.5">
+            <input type="text" id="setting-season-name" maxlength="80" value="${this.attr(sn.season_name)}" class="flex-1 min-w-0 h-11 bg-domino-yellowBg border border-amber-200 rounded-xl px-3.5 text-sm font-bold text-domino-black focus:outline-none focus:ring-2 focus:ring-domino-yellow">
+            <button type="button" onclick="app.saveSeasonName()" class="h-11 px-5 bg-domino-black text-white font-black text-xs rounded-xl shadow-pill">Simpan Nama</button>
+          </div>
+          <p class="text-[11px] text-amber-800 mt-2">Contoh: Season 1 - Desember 2026. Perubahan tercatat di Riwayat Perubahan.</p>` : `
+          <p class="text-sm font-black text-domino-black break-words">${this.esc(sn.season_name)}</p>
+          <p class="text-[11px] text-amber-800 mt-2">🔒 Season ini sudah final, jadi namanya dikunci agar sama dengan arsip dan piagam. Untuk mengubahnya, buka kunci season di tab Arsip Season, ubah nama di sini, lalu finalisasi lagi.</p>`}
+        </div>
+        `;
+        })()}
 
         <div class="bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border">
           <div class="flex items-center justify-between pb-4 border-b border-amber-100 mb-4">

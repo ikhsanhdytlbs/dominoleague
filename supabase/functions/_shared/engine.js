@@ -666,6 +666,21 @@ COMMANDS.create_season = ctx => {
   return { data: { season_id: id }, backup: true };
 };
 
+// Ubah nama season yang sedang berjalan (season final dikunci agar sama dengan arsip dan piagam)
+COMMANDS.rename_season = ctx => {
+  requireFinal(ctx);
+  const season = db.seasons.find(x => x.season_id === ctx.payload.season_id) || fail(404, 'NO_SEASON', 'Season tidak ditemukan.');
+  if (season.status !== 'active') fail(409, 'SEASON_LOCKED', 'Season yang sudah final dikunci. Buka kunci season di Arsip Season bila memang perlu mengubah namanya.');
+  const name = clean(ctx.payload.name, 80);
+  if (name.length < 3) fail(400, 'BAD_NAME', 'Nama season minimal 3 huruf.');
+  if (name === season.season_name) fail(400, 'SAME_NAME', 'Nama season sama dengan yang sekarang.');
+  if (db.seasons.some(x => x.season_id !== season.season_id && String(x.season_name).toLowerCase() === name.toLowerCase())) fail(409, 'NAME_TAKEN', 'Sudah ada season dengan nama itu.');
+  const old = season.season_name;
+  season.season_name = name;
+  audit(ctx, { mode: 'admin', action: 'rename_season', summary: `${ctx.actor} mengubah nama season "${old}" menjadi "${name}"` });
+  return {};
+};
+
 COMMANDS.finalize_season = ctx => {
   requireFinal(ctx);
   const season = db.seasons.find(s => s.season_id === ctx.payload.season_id) || fail(404, 'NO_SEASON', 'Season tidak ditemukan.');
