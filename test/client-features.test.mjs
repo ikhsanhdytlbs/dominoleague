@@ -295,6 +295,16 @@ app.askFinal = askedBefore2; app.closeModal();
   document.documentElement = oldDE; globalThis.localStorage = oldLS; document.querySelector = oldQS;
 }
 
+// ---- karakter MVP terbaca di mode malam ----
+{
+  const idx5 = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  for (const mode of ['idle', 'cheer']) {
+    const svg = app.mascotSvg(mode);
+    t(`karakter MVP (${mode}): kaki, sepatu, tangan, lengan, badan memakai kelas garis tepi yang berganti tema`, (svg.match(/class="mv-limb"/g) || []).length >= 6 && svg.includes('class="mv-limb-fill"') && (mode !== 'cheer' || /class="mv-limb" d="M43 36/.test(svg)), (svg.match(/mv-limb/g) || []).length);
+  }
+  t('mode malam: garis tepi karakter menjadi terang, mata dan mulut tetap gelap', idx5.includes('html.dark .mv-limb { stroke: #f5f0e6; }') && idx5.includes('html.dark .mv-limb-fill { fill: #f5f0e6; }') && !/html\.dark[^{]*\.mvp-eye/.test(idx5));
+}
+
 // ---- Manajemen Dataset sudah dihapus dari Pengaturan ----
 {
   app.state.current_tab = 'settings'; app.renderSettings(); const sv0 = els['view-settings'].innerHTML;
