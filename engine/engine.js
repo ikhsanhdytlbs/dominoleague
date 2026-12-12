@@ -780,14 +780,19 @@ function replaceState(parts) {
   needPrune = true; // sesi pemain yang sudah tidak ada dibatalkan setelah data tersimpan
 }
 
-COMMANDS.reset_real = ctx => {
+// Mengganti seluruh data (kosong atau contoh) tidak punya tombol di aplikasi; hanya bisa lewat kata sandi paksa + FINAL
+COMMANDS.reset_real = async ctx => {
+  if (String(ctx.body.mode || '') !== 'force') fail(400, 'BAD_MODE', 'Reset data memakai kata sandi paksa.');
+  await checkForce(ctx);
   requireFinal(ctx);
   replaceState(freshRealParts());
   audit(ctx, { mode: 'admin', action: 'reset_real', summary: `${ctx.actor} mereset ke data asli (kosong)` });
   return { backup: true };
 };
 
-COMMANDS.load_demo = ctx => {
+COMMANDS.load_demo = async ctx => {
+  if (String(ctx.body.mode || '') !== 'force') fail(400, 'BAD_MODE', 'Memuat data contoh memakai kata sandi paksa.');
+  await checkForce(ctx);
   requireFinal(ctx);
   const d = freshDemo();
   replaceState(d);

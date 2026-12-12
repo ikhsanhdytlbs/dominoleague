@@ -3,6 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#F6F3E7">
+  <script>
+    // Tema terang/gelap dipasang sebelum halaman digambar (tanpa kedipan). Pilihan pemain disimpan; bila belum memilih, mengikuti pengaturan HP.
+    (function () {
+      try {
+        var m = localStorage.getItem('domino_theme');
+        var dark = m === 'dark' || (m !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.toggle('dark', dark);
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', dark ? '#14110E' : '#F6F3E7');
+      } catch (e) { /* abaikan */ }
+    })();
+  </script>
   <title>Domino League - Klasemen & Statistik Domino</title>
   
   <!-- Favicon Domino Logo (Tab Browser) -->
@@ -25,6 +39,9 @@
       sc.src = 'https://cdn.tailwindcss.com';
       sc.onload = function () {
         // Isi konfigurasi ini harus sama dengan tailwind.config.cjs
+        const sh = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
+        const fam = n => Object.fromEntries(sh.map(s => [s, `rgb(var(--${n}-${s}) / <alpha-value>)`]));
+        const dom = n => `rgb(var(--domino-${n}) / <alpha-value>)`;
         tailwind.config = {
       theme: {
         extend: {
@@ -32,20 +49,23 @@
             sans: ['"Plus Jakarta Sans"', 'sans-serif'],
           },
           colors: {
+            // Warna memakai variabel CSS (lihat bagian "Tema terang dan gelap" di index.html) agar mode malam otomatis
+            amber: fam('amber'), slate: fam('slate'), stone: fam('stone'), rose: fam('rose'), sky: fam('sky'),
+            emerald: fam('emerald'), yellow: fam('yellow'), violet: fam('violet'), red: fam('red'),
             domino: {
-              yellow: '#FACC15',       // Kuning khas kartu domino ACBC
-              yellowDark: '#EAB308',   // Kuning keemasan
-              yellowLight: '#FEF9C3',  // Kuning mentega lembut
-              yellowBg: '#FFFBEB',     // Krem kuning sangat lembut
-              red: '#DC2626',          // Merah titik balak & garis pembagi domino
-              redHover: '#B91C1C',     // Merah tua hover
-              redLight: '#FEE2E2',     // Merah pastel muda
-              blue: '#0284C7',         // Biru huruf "A" & "B" pada box ACBC
-              blueLight: '#E0F2FE',    // Biru pastel muda
-              black: '#1C1917',        // Hitam arang kartu
-              darkCard: '#18181B',     // Hitam pekat kartu ringkasan
-              border: '#EFE8CD',       // Garis batas bernuansa hangat
-              bg: '#F6F3E7'            // Latar belakang meja / kanvas hangat
+              yellow: dom('yellow'),       // Kuning khas kartu domino ACBC
+              yellowDark: dom('yellowDark'),   // Kuning keemasan
+              yellowLight: dom('yellowLight'),  // Kuning mentega lembut
+              yellowBg: dom('yellowBg'),     // Krem kuning sangat lembut
+              red: dom('red'),          // Merah titik balak & garis pembagi domino
+              redHover: dom('redHover'),     // Merah tua hover
+              redLight: dom('redLight'),     // Merah pastel muda
+              blue: dom('blue'),         // Biru huruf "A" & "B" pada box ACBC
+              blueLight: dom('blueLight'),    // Biru pastel muda
+              black: dom('black'),        // Hitam arang kartu (teks utama)
+              darkCard: dom('darkCard'),     // Hitam pekat kartu ringkasan
+              border: dom('border'),       // Garis batas bernuansa hangat
+              bg: dom('bg')            // Latar belakang meja / kanvas hangat
             }
           },
           boxShadow: {
@@ -79,18 +99,98 @@
       #account-chip > svg { display: none; }
       #view-input-game button, #view-players button, #view-settings button, #view-archive button, .modal-backdrop button { min-height: 2.25rem; }
     }
+    /* ===== Tema terang dan gelap (mode malam) =====
+       Warna Tailwind dibuat dari variabel (R G B) sehingga seluruh tampilan berganti tema tanpa mengubah kelas.
+       Tema gelap memakai skala terbalik (50 jadi 950 dst.; slate dibuat khusus agar teks redup tetap terbaca).
+       "Pulau" (kartu hitam dan permukaan kuning terang) tetap memakai nilai tema terang karena warna latarnya tidak berubah.
+       Pilihan tema ada di tombol bulan/matahari pada header. */
+    :root, html.dark :is(.bg-domino-darkCard, .bg-domino-black, .bg-domino-yellow, .bg-domino-yellowDark, .from-amber-500) {
+      --amber-50: 255 251 235; --amber-100: 254 243 199; --amber-200: 253 230 138; --amber-300: 252 211 77;
+      --amber-400: 251 191 36; --amber-500: 245 158 11; --amber-600: 217 119 6; --amber-700: 180 83 9;
+      --amber-800: 146 64 14; --amber-900: 120 53 15; --amber-950: 69 26 3; --slate-50: 248 250 252;
+      --slate-100: 241 245 249; --slate-200: 226 232 240; --slate-300: 203 213 225; --slate-400: 148 163 184;
+      --slate-500: 100 116 139; --slate-600: 71 85 105; --slate-700: 51 65 85; --slate-800: 30 41 59;
+      --slate-900: 15 23 42; --slate-950: 2 6 23; --stone-50: 250 250 249; --stone-100: 245 245 244;
+      --stone-200: 231 229 228; --stone-300: 214 211 209; --stone-400: 168 162 158; --stone-500: 120 113 108;
+      --stone-600: 87 83 78; --stone-700: 68 64 60; --stone-800: 41 37 36; --stone-900: 28 25 23;
+      --stone-950: 12 10 9; --rose-50: 255 241 242; --rose-100: 255 228 230; --rose-200: 254 205 211;
+      --rose-300: 253 164 175; --rose-400: 251 113 133; --rose-500: 244 63 94; --rose-600: 225 29 72;
+      --rose-700: 190 18 60; --rose-800: 159 18 57; --rose-900: 136 19 55; --rose-950: 76 5 25;
+      --sky-50: 240 249 255; --sky-100: 224 242 254; --sky-200: 186 230 253; --sky-300: 125 211 252;
+      --sky-400: 56 189 248; --sky-500: 14 165 233; --sky-600: 2 132 199; --sky-700: 3 105 161;
+      --sky-800: 7 89 133; --sky-900: 12 74 110; --sky-950: 8 47 73; --emerald-50: 236 253 245;
+      --emerald-100: 209 250 229; --emerald-200: 167 243 208; --emerald-300: 110 231 183; --emerald-400: 52 211 153;
+      --emerald-500: 16 185 129; --emerald-600: 5 150 105; --emerald-700: 4 120 87; --emerald-800: 6 95 70;
+      --emerald-900: 6 78 59; --emerald-950: 2 44 34; --yellow-50: 254 252 232; --yellow-100: 254 249 195;
+      --yellow-200: 254 240 138; --yellow-300: 253 224 71; --yellow-400: 250 204 21; --yellow-500: 234 179 8;
+      --yellow-600: 202 138 4; --yellow-700: 161 98 7; --yellow-800: 133 77 14; --yellow-900: 113 63 18;
+      --yellow-950: 66 32 6; --violet-50: 245 243 255; --violet-100: 237 233 254; --violet-200: 221 214 254;
+      --violet-300: 196 181 253; --violet-400: 167 139 250; --violet-500: 139 92 246; --violet-600: 124 58 237;
+      --violet-700: 109 40 217; --violet-800: 91 33 182; --violet-900: 76 29 149; --violet-950: 46 16 101;
+      --red-50: 254 242 242; --red-100: 254 226 226; --red-200: 254 202 202; --red-300: 252 165 165;
+      --red-400: 248 113 113; --red-500: 239 68 68; --red-600: 220 38 38; --red-700: 185 28 28;
+      --red-800: 153 27 27; --red-900: 127 29 29; --red-950: 69 10 10; --domino-yellow: 250 204 21;
+      --domino-yellowDark: 234 179 8; --domino-yellowLight: 254 249 195; --domino-yellowBg: 255 251 235; --domino-red: 220 38 38;
+      --domino-redHover: 185 28 28; --domino-redLight: 254 226 226; --domino-blue: 2 132 199; --domino-blueLight: 224 242 254;
+      --domino-black: 28 25 23; --domino-darkCard: 24 24 27; --domino-border: 239 232 205; --domino-bg: 246 243 231;
+      --surface: 255 255 255; --scroll: 229 222 191; --scroll-hover: 212 202 158;
+    }
+    html.dark {
+      color-scheme: dark;
+      --amber-50: 69 26 3; --amber-100: 120 53 15; --amber-200: 146 64 14; --amber-300: 180 83 9;
+      --amber-400: 217 119 6; --amber-500: 245 158 11; --amber-600: 251 191 36; --amber-700: 252 211 77;
+      --amber-800: 253 230 138; --amber-900: 254 243 199; --amber-950: 255 251 235; --slate-50: 29 26 22;
+      --slate-100: 38 34 28; --slate-200: 56 50 42; --slate-300: 100 116 139; --slate-400: 148 163 184;
+      --slate-500: 160 174 192; --slate-600: 192 202 216; --slate-700: 214 222 234; --slate-800: 230 236 244;
+      --slate-900: 241 245 249; --slate-950: 248 250 252; --stone-50: 12 10 9; --stone-100: 28 25 23;
+      --stone-200: 41 37 36; --stone-300: 68 64 60; --stone-400: 87 83 78; --stone-500: 120 113 108;
+      --stone-600: 168 162 158; --stone-700: 214 211 209; --stone-800: 231 229 228; --stone-900: 245 245 244;
+      --stone-950: 250 250 249; --rose-50: 76 5 25; --rose-100: 136 19 55; --rose-200: 159 18 57;
+      --rose-300: 190 18 60; --rose-400: 225 29 72; --rose-500: 244 63 94; --rose-600: 251 113 133;
+      --rose-700: 253 164 175; --rose-800: 254 205 211; --rose-900: 255 228 230; --rose-950: 255 241 242;
+      --sky-50: 8 47 73; --sky-100: 12 74 110; --sky-200: 7 89 133; --sky-300: 3 105 161;
+      --sky-400: 2 132 199; --sky-500: 14 165 233; --sky-600: 56 189 248; --sky-700: 125 211 252;
+      --sky-800: 186 230 253; --sky-900: 224 242 254; --sky-950: 240 249 255; --emerald-50: 2 44 34;
+      --emerald-100: 6 78 59; --emerald-200: 6 95 70; --emerald-300: 4 120 87; --emerald-400: 5 150 105;
+      --emerald-500: 16 185 129; --emerald-600: 52 211 153; --emerald-700: 110 231 183; --emerald-800: 167 243 208;
+      --emerald-900: 209 250 229; --emerald-950: 236 253 245; --yellow-50: 66 32 6; --yellow-100: 113 63 18;
+      --yellow-200: 133 77 14; --yellow-300: 161 98 7; --yellow-400: 202 138 4; --yellow-500: 234 179 8;
+      --yellow-600: 250 204 21; --yellow-700: 253 224 71; --yellow-800: 254 240 138; --yellow-900: 254 249 195;
+      --yellow-950: 254 252 232; --violet-50: 46 16 101; --violet-100: 76 29 149; --violet-200: 91 33 182;
+      --violet-300: 109 40 217; --violet-400: 124 58 237; --violet-500: 139 92 246; --violet-600: 167 139 250;
+      --violet-700: 196 181 253; --violet-800: 221 214 254; --violet-900: 237 233 254; --violet-950: 245 243 255;
+      --red-50: 69 10 10; --red-100: 127 29 29; --red-200: 153 27 27; --red-300: 185 28 28;
+      --red-400: 220 38 38; --red-500: 239 68 68; --red-600: 248 113 113; --red-700: 252 165 165;
+      --red-800: 254 202 202; --red-900: 254 226 226; --red-950: 254 242 242; --domino-yellow: 250 204 21;
+      --domino-yellowDark: 234 179 8; --domino-yellowLight: 59 52 16; --domino-yellowBg: 42 33 18; --domino-red: 239 68 68;
+      --domino-redHover: 220 38 38; --domino-redLight: 74 29 29; --domino-blue: 56 189 248; --domino-blueLight: 15 42 61;
+      --domino-black: 245 240 230; --domino-darkCard: 12 10 9; --domino-border: 58 50 38; --domino-bg: 20 17 14;
+      --surface: 31 27 22; --scroll: 74 64 48; --scroll-hover: 100 88 66;
+    }
+    html.dark .bg-white { background-color: rgb(var(--surface)); }
+    html.dark .to-white { --tw-gradient-to: rgb(var(--surface) / 1) var(--tw-gradient-to-position); }
+    html.dark .bg-domino-black { background-color: #3a3228; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); }
+    html.dark .bg-domino-darkCard { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); }
+    html.dark .bg-emerald-600 { background-color: #059669; }
+    html.dark .hover\:bg-emerald-700:hover { background-color: #047857; }
+    html.dark .shadow-card { box-shadow: 0 4px 20px -2px rgba(0, 0, 0, .5), 0 2px 6px -1px rgba(0, 0, 0, .3); }
+    html.dark input, html.dark select, html.dark textarea { color-scheme: dark; }
+    .theme-sun { display: none; }
+    html.dark .theme-sun { display: inline; }
+    html.dark .theme-moon { display: none; }
+
     /* ===== Notifikasi (toast) ===== */
     #toast-host { position: fixed; left: 0; right: 0; top: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; gap: .5rem; padding: max(.75rem, env(safe-area-inset-top)) .75rem 0; pointer-events: none; }
-    .dl-toast { --ac: #16a34a; --acbg: #dcfce7; pointer-events: auto; position: relative; display: flex; align-items: flex-start; gap: .75rem; width: 100%; max-width: 26rem; background: #fff; border: 1px solid #efe8cd; border-left: 5px solid var(--ac); border-radius: 1.25rem; padding: .85rem 2.4rem 1rem .85rem; box-shadow: 0 14px 34px -8px rgba(28,25,23,.30), 0 2px 8px rgba(28,25,23,.08); overflow: hidden; cursor: pointer; animation: dlToastIn .4s cubic-bezier(.2,.9,.3,1.15) both; }
+    .dl-toast { --ac: #16a34a; --acbg: rgba(22, 163, 74, .16); pointer-events: auto; position: relative; display: flex; align-items: flex-start; gap: .75rem; width: 100%; max-width: 26rem; background: rgb(var(--surface)); border: 1px solid rgb(var(--domino-border)); border-left: 5px solid var(--ac); border-radius: 1.25rem; padding: .85rem 2.4rem 1rem .85rem; box-shadow: 0 14px 34px -8px rgba(28,25,23,.30), 0 2px 8px rgba(28,25,23,.08); overflow: hidden; cursor: pointer; animation: dlToastIn .4s cubic-bezier(.2,.9,.3,1.15) both; }
     .dl-toast.leaving { animation: dlToastOut .22s ease-in both; }
-    .dl-toast-error { --ac: #dc2626; --acbg: #fee2e2; }
-    .dl-toast-warn { --ac: #d97706; --acbg: #fef3c7; }
-    .dl-toast-info { --ac: #0284c7; --acbg: #e0f2fe; }
+    .dl-toast-error { --ac: #dc2626; --acbg: rgba(220, 38, 38, .14); }
+    .dl-toast-warn { --ac: #d97706; --acbg: rgba(217, 119, 6, .16); }
+    .dl-toast-info { --ac: #0284c7; --acbg: rgba(2, 132, 199, .14); }
     .dl-toast-icon { flex: none; width: 2.25rem; height: 2.25rem; border-radius: 9999px; background: var(--acbg); color: var(--ac); display: flex; align-items: center; justify-content: center; animation: dlPop .45s .1s cubic-bezier(.2,.9,.3,1.4) both; }
     .dl-check { stroke-dasharray: 26; stroke-dashoffset: 26; animation: dlDraw .45s .25s ease-out forwards; }
     .dl-toast-body { min-width: 0; flex: 1; padding-top: .1rem; }
-    .dl-toast-title { font-weight: 800; font-size: .9rem; line-height: 1.25; color: #1c1917; word-break: break-word; }
-    .dl-toast-desc { margin-top: .2rem; font-size: .75rem; line-height: 1.4; color: #78350f; word-break: break-word; white-space: pre-line; }
+    .dl-toast-title { font-weight: 800; font-size: .9rem; line-height: 1.25; color: rgb(var(--domino-black)); word-break: break-word; }
+    .dl-toast-desc { margin-top: .2rem; font-size: .75rem; line-height: 1.4; color: rgb(var(--amber-900)); word-break: break-word; white-space: pre-line; }
     .dl-toast-x { position: absolute; top: .35rem; right: .45rem; width: 1.75rem; height: 1.75rem; border: 0; background: transparent; color: #a8a29e; font-size: 1.25rem; line-height: 1; border-radius: 9999px; cursor: pointer; }
     .dl-toast-bar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--ac); opacity: .55; transform-origin: left; animation: dlBar linear forwards; }
     @keyframes dlToastIn { from { opacity: 0; transform: translateY(-1.25rem) scale(.96); } to { opacity: 1; transform: none; } }
@@ -101,8 +201,8 @@
     @media (prefers-reduced-motion: reduce) { .dl-toast, .dl-toast-icon, .dl-check { animation: none; stroke-dashoffset: 0; } .dl-toast-bar { display: none; } }
     body {
       font-family: 'Plus Jakarta Sans', sans-serif;
-      background-color: #F6F3E7;
-      color: #1C1917;
+      background-color: rgb(var(--domino-bg));
+      color: rgb(var(--domino-black));
     }
     
     /* Custom Scrollbars in Domino Theme */
@@ -114,11 +214,11 @@
       background: transparent;
     }
     ::-webkit-scrollbar-thumb {
-      background: #E5DEBF;
+      background: rgb(var(--scroll));
       border-radius: 999px;
     }
     ::-webkit-scrollbar-thumb:hover {
-      background: #D4CA9E;
+      background: rgb(var(--scroll-hover));
     }
 
     /* ===== Piagam penghargaan (ukuran mengikuti lebar kotaknya: 1 cqw = 1% lebar piagam) ===== */
@@ -173,8 +273,8 @@
   </style>
   <style id="sidebar-styles">
     /* Menu samping: laci geser di layar sempit (HP), bisa disembunyikan di layar lebar */
-    .menu-open-btn { display: none; width: 2.5rem; height: 2.5rem; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; cursor: pointer; }
-    .menu-open-btn:hover { background: #fef3c7; }
+    .menu-open-btn { display: none; width: 2.5rem; height: 2.5rem; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px; background: rgb(var(--amber-50)); border: 1px solid rgb(var(--amber-200)); color: rgb(var(--amber-800)); cursor: pointer; }
+    .menu-open-btn:hover { background: rgb(var(--amber-100)); }
     .sidebar-backdrop { display: none; }
     @media (max-width: 1023px) {
       .menu-open-btn { display: inline-flex; }
@@ -421,6 +521,10 @@
           <!-- Notification / Export Button -->
           <button onclick="app.exportToExcel()" title="Unduh Excel / CSV" class="shrink-0 w-10 h-10 rounded-2xl bg-amber-50 hover:bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-900 transition">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+          </button>
+          <button id="btn-theme" type="button" onclick="app.toggleTheme()" title="Mode malam / terang" aria-label="Ganti mode malam atau terang" class="shrink-0 w-10 h-10 rounded-2xl bg-amber-50 hover:bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-900 transition">
+            <svg class="theme-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+            <svg class="theme-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
           </button>
 
           <!-- Akun pemain yang sedang login -->

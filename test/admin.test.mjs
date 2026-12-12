@@ -101,6 +101,14 @@ r = await cmd(tkB, 'rename_season', { season_id: 'SSN-2026-S2', name: '  Season 
 t('nama season diubah (spasi dirapikan) dan tercatat di Riwayat', r.ok && s.seasons.find(x => x.season_id === 'SSN-2026-S2').season_name === 'Season 2 - Desember 2026' && s.audit_log[0].action === 'rename_season' && s.audit_log[0].summary.includes('Desember 2026'), s.audit_log[0]);
 r = await cmd(tkB, 'rename_season', { season_id: 'SSN-2026-S2', name: oldSeasonName }, { confirm: 'FINAL' }); t('nama dikembalikan seperti semula (agar uji berikutnya tetap sama)', r.ok);
 
+// ---- ganti seluruh data (kosong/contoh) tidak bisa dilakukan sembarang pemain
+for (const c of ['reset_real', 'load_demo']) {
+  r = await cmd(tkB, c, {}, { confirm: 'FINAL' }); t(`${c}: hanya FINAL tidak cukup (wajib kata sandi paksa)`, r.code === 'BAD_MODE', r);
+  r = await cmd(tkB, c, {}, { mode: 'force', password: 'salah', confirm: 'FINAL' }); t(`${c}: kata sandi salah ditolak`, r.code === 'BAD_PASSWORD', r);
+  r = await cmd(tkB, c, {}, { mode: 'force', password: 'CURANGDOSA' }); t(`${c}: kata sandi benar tanpa FINAL tetap ditolak`, r.code === 'NEED_FINAL', r);
+}
+s = await state(tkB); t('data tetap utuh setelah semua percobaan ganti data', s.players.length >= 10 && s.matches.length > 10 && !s.audit_log.some(a => a.action === 'reset_real' || a.action === 'load_demo'));
+
 // ---- cadangan otomatis server
 r = await cmd(tkB, 'finalize_season', { season_id: 'SSN-2026-S2' }, { confirm: 'FINAL' }); t('aksi penting (finalisasi) membuat cadangan', r.ok, r);
 r = await cmd(tkB, 'list_backups'); t('daftar cadangan tanpa kata sandi ditolak', r.code === 'BAD_MODE', r);

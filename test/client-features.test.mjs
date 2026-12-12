@@ -250,6 +250,59 @@ app.askFinal = askedBefore2; app.closeModal();
   ['pi-use-s100', 'pi-use-s1000', 'pi-use-loss', 'pi-use-dom', 'pi-formula-preview'].forEach(k => delete inputs[k]);
 }
 
+// ---- ucapan "Selamat pagi/siang/sore/malam" di Dashboard ----
+{
+  const at = (h, m = 0) => app.greetingFor(new Date(2026, 11, 12, h, m)).word;
+  t('batas jam ucapan: 04.00 pagi, 10.59 pagi, 11.00 siang, 14.59 siang, 15.00 sore, 17.59 sore, 18.00 malam', at(4) === 'pagi' && at(10, 59) === 'pagi' && at(11) === 'siang' && at(14, 59) === 'siang' && at(15) === 'sore' && at(17, 59) === 'sore' && at(18) === 'malam');
+  t('tengah malam sampai 03.59 masih malam', at(0) === 'malam' && at(3, 59) === 'malam' && at(23, 59) === 'malam');
+  t('tiap waktu punya ikon berbeda', new Set([4, 11, 15, 18].map(h => app.greetingFor(new Date(2026, 11, 12, h)).icon)).size === 4);
+  const RealDate = Date, fakeNow = new RealDate(2026, 11, 12, 16, 30);
+  globalThis.Date = class extends RealDate { constructor(...a) { super(...(a.length ? a : [fakeNow.getTime()])); } static now() { return fakeNow.getTime(); } };
+  app.state.me = { ...(app.state.me || {}), name: 'Hendra <b>' }; app.state.current_tab = 'dashboard'; app.renderDashboard();
+  globalThis.Date = RealDate;
+  const gh = els['view-dashboard'].innerHTML;
+  t('Dashboard menyapa pemain yang masuk sesuai waktu buka (sore) dan nama di-escape', gh.includes('id="dashboard-greeting"') && gh.includes('Selamat sore, Hendra &lt;b&gt;') && !gh.includes('Hendra <b>') && gh.includes('Sabtu, 12 Desember 2026'), gh.slice(0, 400));
+  t('ucapan berada di atas kartu pertama (MVP)', gh.indexOf('dashboard-greeting') < gh.indexOf('grid grid-cols-1 lg:grid-cols-12'));
+}
+
+// ---- mode malam (tema gelap) ----
+{
+  const idxHtml0 = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const twCfg = (await import('node:module')).createRequire(import.meta.url)(path.join(ROOT, 'tailwind.config.cjs'));
+  const cssOf = sel => { const i = idxHtml0.indexOf(sel); return idxHtml0.slice(i, idxHtml0.indexOf('}', i)); };
+  const varsOf = block => Object.fromEntries([...block.matchAll(/(--[a-zA-Z0-9-]+):\s*([0-9 ]+);/g)].map(m => [m[1], m[2].trim()]));
+  const light = varsOf(cssOf(':root, html.dark :is(')), dark = varsOf(cssOf('html.dark {'));
+  const used = [...new Set(JSON.stringify(twCfg.theme.extend.colors).match(/--[a-zA-Z0-9-]+/g))];
+  t('setiap variabel warna Tailwind punya nilai terang dan gelap', used.length > 100 && used.every(v => light[v] && dark[v]), used.filter(v => !light[v] || !dark[v]));
+  t('tema gelap: skala amber terbalik (50 jadi 950) dan teks utama terang', dark['--amber-50'] === light['--amber-950'] && dark['--amber-950'] === light['--amber-50'] && dark['--amber-500'] === light['--amber-500'] && dark['--domino-black'] === '245 240 230' && dark['--domino-bg'] === '20 17 14');
+  const lum = c => { const [r, g, b] = c.split(' ').map(x => { const v = Number(x) / 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const cr = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const pairs = [['--domino-black', '--domino-bg', 7], ['--domino-black', '--surface', 7], ['--amber-800', '--surface', 7], ['--amber-900', '--surface', 7], ['--amber-800', '--amber-50', 7], ['--slate-500', '--surface', 4.5], ['--slate-400', '--surface', 4.5], ['--slate-700', '--slate-100', 7], ['--emerald-700', '--emerald-50', 7], ['--rose-700', '--rose-50', 7], ['--sky-700', '--sky-50', 7], ['--domino-red', '--surface', 4.5], ['--domino-blue', '--surface', 4.5]];
+  const bad = pairs.filter(([a, b, min]) => cr(dark[a], dark[b]) < min).map(([a, b]) => [a, b, cr(dark[a], dark[b]).toFixed(2)]);
+  t('tema gelap: kontras teks terhadap latar memenuhi standar keterbacaan (WCAG)', bad.length === 0, bad);
+  t('mode malam: permukaan putih menjadi gelap, kartu hitam dan kuning terang tetap memakai warna terang', idxHtml0.includes('html.dark .bg-white { background-color: rgb(var(--surface)); }') && idxHtml0.includes(':root, html.dark :is(.bg-domino-darkCard, .bg-domino-black, .bg-domino-yellow, .bg-domino-yellowDark, .from-amber-500)'));
+  t('tema dipasang sebelum halaman digambar dan mengikuti pengaturan HP bila belum memilih', idxHtml0.indexOf("localStorage.getItem('domino_theme')") > 0 && idxHtml0.indexOf("prefers-color-scheme: dark") > 0 && idxHtml0.indexOf("localStorage.getItem('domino_theme')") < idxHtml0.indexOf('tailwind.css') && idxHtml0.includes('name="theme-color"') && idxHtml0.includes('name="color-scheme"'));
+  t('tombol bulan/matahari ada di header', idxHtml0.includes('id="btn-theme"') && idxHtml0.includes('app.toggleTheme()') && idxHtml0.includes('class="theme-moon"') && idxHtml0.includes('class="theme-sun"'));
+  // perilaku tombol
+  const saved = {}; const oldDE = document.documentElement, oldLS = globalThis.localStorage, oldQS = document.querySelector;
+  const cls = new Set();
+  document.documentElement = { classList: { toggle(c, f) { (f ? cls.add(c) : cls.delete(c)); }, contains: c => cls.has(c) } };
+  document.querySelector = () => ({ setAttribute(k, v) { saved.meta = v; } });
+  globalThis.localStorage = { getItem: k => saved[k] ?? null, setItem: (k, v) => { saved[k] = v; }, removeItem: k => { delete saved[k]; } };
+  t('awal terang', app.isDarkTheme() === false);
+  app.toggleTheme(); t('ketuk sekali: gelap, tersimpan, warna bilah peramban gelap', app.isDarkTheme() === true && saved.domino_theme === 'dark' && saved.meta === '#14110E');
+  app.toggleTheme(); t('ketuk lagi: kembali terang dan tersimpan', app.isDarkTheme() === false && saved.domino_theme === 'light' && saved.meta === '#F6F3E7');
+  document.documentElement = oldDE; globalThis.localStorage = oldLS; document.querySelector = oldQS;
+}
+
+// ---- Manajemen Dataset sudah dihapus dari Pengaturan ----
+{
+  app.state.current_tab = 'settings'; app.renderSettings(); const sv0 = els['view-settings'].innerHTML;
+  const src0 = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+  t('Pengaturan: tidak ada lagi tombol Muat Ulang Dataset [DEMO] dan Beralih ke Data Asli', !sv0.includes('Manajemen Dataset') && !sv0.includes('Muat Ulang Dataset') && !sv0.includes('Beralih ke Data Asli') && !sv0.includes('confirmLoadDemo') && !sv0.includes('switchToRealDataConfirm'));
+  t('kode tombol dataset sudah dihapus dari aplikasi', !src0.includes('confirmLoadDemo') && !src0.includes('switchToRealDataConfirm') && !src0.includes("cmd('reset_real'") && !src0.includes("cmd('load_demo'"));
+}
+
 // ---- ubah nama season di Pengaturan ----
 {
   const sid = app.state.current_season_id, getSn = () => app.state.seasons.find(x => x.season_id === sid), keepName = getSn().season_name;
@@ -481,7 +534,7 @@ app.askFinal = askedBefore2; app.closeModal();
 const idxHtml0 = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const twCfg = (await import('node:module')).createRequire(import.meta.url)(path.join(ROOT, 'tailwind.config.cjs'));
 t('index.html memuat tailwind.css dengan cadangan CDN bila file tidak ada', idxHtml0.includes('href="tailwind.css"') && idxHtml0.includes('__dlTailwindFallback') && idxHtml0.includes('cdn.tailwindcss.com'));
-t('konfigurasi Tailwind (build) sama dengan cadangan CDN: warna, bayangan, font', Object.values(twCfg.theme.extend.colors.domino).every(v => idxHtml0.includes(`'${v}'`)) && Object.values(twCfg.theme.extend.boxShadow).every(v => idxHtml0.includes(v)) && idxHtml0.includes('Plus Jakarta Sans'));
+t('konfigurasi Tailwind (build) sama dengan cadangan CDN: warna berbasis variabel, bayangan, font', (() => { const cj = fs.readFileSync(path.join(ROOT, 'tailwind.config.cjs'), 'utf8'); const keys = Object.keys(twCfg.theme.extend.colors.domino); const fams = Object.keys(twCfg.theme.extend.colors).filter(k => k !== 'domino'); return keys.every(k => idxHtml0.includes(`${k}: dom('${k}')`) && cj.includes(`${k}: dom('${k}')`)) && fams.every(f => idxHtml0.includes(`${f}: fam('${f}')`) && cj.includes(`${f}: fam('${f}')`)) && Object.values(twCfg.theme.extend.boxShadow).every(v => idxHtml0.includes(v)) && idxHtml0.includes('Plus Jakarta Sans') && cj.includes('<alpha-value>') && idxHtml0.includes('<alpha-value>'); })());
 t('Tailwind membaca index.html, app.js, dan dominoLogic.js', ['./index.html', './app.js', './dominoLogic.js'].every(f => twCfg.content.includes(f)));
 t('workflow Pages membangun CSS dan tidak gagal total bila build gagal', /tailwindcss@3\.4\.17/.test(fs.readFileSync(path.join(ROOT, '.github/workflows/pages.yml'), 'utf8')) && /continue-on-error: true/.test(fs.readFileSync(path.join(ROOT, '.github/workflows/pages.yml'), 'utf8')));
 

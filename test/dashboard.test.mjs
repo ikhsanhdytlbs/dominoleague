@@ -108,7 +108,7 @@ t('Rasio (ada game): tiga cincin berisi angka nyata, bukan "—"', count(d, /tex
 
 // ---- kosong: season/data baru ----
 app.askFinal = async () => true;
-const reset = await app.cmd('reset_real', {}, { confirm: 'FINAL' });
+const reset = await app.cmd('reset_real', {}, { mode: 'force', password: 'CURANGDOSA', confirm: 'FINAL' });
 t('data direset ke kosong (prasyarat uji)', reset.ok && app.state.matches.length === 0 && app.state.is_demo === false, reset.error);
 d = dash();
 t('Kosong: Dominasi tidak menampilkan angka contoh 91.7 / 54 / 84', !d.includes('91.7') && !d.includes('>54%<') && !d.includes('>84%<') && !d.includes('>78%<'));

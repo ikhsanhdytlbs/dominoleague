@@ -1,5 +1,8 @@
 // Konfigurasi Tailwind untuk membangun tailwind.css (dijalankan oleh .github/workflows/pages.yml).
 // Isi theme.extend harus sama dengan konfigurasi cadangan (fallback CDN) di index.html.
+const sh = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950];
+const fam = n => Object.fromEntries(sh.map(s => [s, `rgb(var(--${n}-${s}) / <alpha-value>)`]));
+const dom = n => `rgb(var(--domino-${n}) / <alpha-value>)`;
 module.exports = {
   content: ['./index.html', './app.js', './dominoLogic.js'],
   theme: {
@@ -8,20 +11,23 @@ module.exports = {
         sans: ['"Plus Jakarta Sans"', 'sans-serif'],
       },
       colors: {
+        // Warna memakai variabel CSS (lihat bagian "Tema terang dan gelap" di index.html) agar mode malam otomatis
+        amber: fam('amber'), slate: fam('slate'), stone: fam('stone'), rose: fam('rose'), sky: fam('sky'),
+        emerald: fam('emerald'), yellow: fam('yellow'), violet: fam('violet'), red: fam('red'),
         domino: {
-          yellow: '#FACC15',       // Kuning khas kartu domino ACBC
-          yellowDark: '#EAB308',   // Kuning keemasan
-          yellowLight: '#FEF9C3',  // Kuning mentega lembut
-          yellowBg: '#FFFBEB',     // Krem kuning sangat lembut
-          red: '#DC2626',          // Merah titik balak & garis pembagi domino
-          redHover: '#B91C1C',     // Merah tua hover
-          redLight: '#FEE2E2',     // Merah pastel muda
-          blue: '#0284C7',         // Biru huruf "A" & "B" pada box ACBC
-          blueLight: '#E0F2FE',    // Biru pastel muda
-          black: '#1C1917',        // Hitam arang kartu
-          darkCard: '#18181B',     // Hitam pekat kartu ringkasan
-          border: '#EFE8CD',       // Garis batas bernuansa hangat
-          bg: '#F6F3E7'            // Latar belakang meja / kanvas hangat
+          yellow: dom('yellow'),       // Kuning khas kartu domino ACBC
+          yellowDark: dom('yellowDark'),   // Kuning keemasan
+          yellowLight: dom('yellowLight'),  // Kuning mentega lembut
+          yellowBg: dom('yellowBg'),     // Krem kuning sangat lembut
+          red: dom('red'),          // Merah titik balak & garis pembagi domino
+          redHover: dom('redHover'),     // Merah tua hover
+          redLight: dom('redLight'),     // Merah pastel muda
+          blue: dom('blue'),         // Biru huruf "A" & "B" pada box ACBC
+          blueLight: dom('blueLight'),    // Biru pastel muda
+          black: dom('black'),        // Hitam arang kartu (teks utama)
+          darkCard: dom('darkCard'),     // Hitam pekat kartu ringkasan
+          border: dom('border'),       // Garis batas bernuansa hangat
+          bg: dom('bg')            // Latar belakang meja / kanvas hangat
         }
       },
       boxShadow: {

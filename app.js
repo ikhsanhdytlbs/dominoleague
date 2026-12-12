@@ -1287,7 +1287,21 @@ class DominoLeagueApp {
     const lastSessionMatchCount = lastSessionMatchIds.size;
     const lastRecap = this.sessionRatusRibuRecap(lastSessionMatchIds);
 
+    // Ucapan menurut waktu saat dashboard dibuka (jam di perangkat pemain)
+    const now = new Date();
+    const greet = this.greetingFor(now);
+    const meName = this.state.me && this.state.me.name ? String(this.state.me.name).trim() : '';
+    const dateLine = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
     container.innerHTML = `
+      <div id="dashboard-greeting" class="mb-4 sm:mb-5 flex items-center gap-3">
+        <span class="text-3xl sm:text-4xl leading-none shrink-0" aria-hidden="true">${greet.icon}</span>
+        <div class="min-w-0">
+          <h3 class="text-xl sm:text-2xl font-black text-domino-black tracking-tight leading-tight break-words">Selamat ${greet.word}${meName ? ', ' + this.esc(meName) : ''}</h3>
+          <p class="text-xs text-amber-800 font-medium mt-0.5">${this.esc(dateLine)}</p>
+        </div>
+      </div>
+
       <!-- Urutan: MVP, Aktivitas, Dominasi, Rekap Sesi Terakhir, Rasio & Efisiensi, Musim Aktif -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
 
@@ -2697,6 +2711,32 @@ ${domAxis}
     return map[id] || '🏆';
   }
 
+  // Mode malam: pilihan disimpan di peramban (domino_theme = dark atau light)
+  isDarkTheme() {
+    return !!(document.documentElement && document.documentElement.classList && document.documentElement.classList.contains('dark'));
+  }
+
+  applyTheme(dark) {
+    const root = document.documentElement;
+    if (root && root.classList) root.classList.toggle('dark', !!dark);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta && meta.setAttribute) meta.setAttribute('content', dark ? '#14110E' : '#F6F3E7');
+    try { localStorage.setItem('domino_theme', dark ? 'dark' : 'light'); } catch (e) { /* abaikan */ }
+  }
+
+  toggleTheme() {
+    this.applyTheme(!this.isDarkTheme());
+  }
+
+  // Ucapan menurut jam: pagi 04.00-10.59, siang 11.00-14.59, sore 15.00-17.59, malam 18.00-03.59
+  greetingFor(date) {
+    const h = date.getHours();
+    if (h >= 4 && h < 11) return { word: 'pagi', icon: '🌅' };
+    if (h >= 11 && h < 15) return { word: 'siang', icon: '☀️' };
+    if (h >= 15 && h < 18) return { word: 'sore', icon: '🌇' };
+    return { word: 'malam', icon: '🌙' };
+  }
+
   // Rekap Ratus dan Ribu per pemain untuk sekumpulan game (satu sesi): { ratus: [html...], ribu: [html...] }
   sessionRatusRibuRecap(matchIds) {
     const s100 = {}, s1000 = {};
@@ -3008,7 +3048,7 @@ ${domAxis}
       <div class="max-w-3xl mx-auto space-y-6">
         <div>
           <h3 class="text-xl font-black text-domino-black tracking-tight">Pengaturan Liga & Auto-Sync Google Sheets</h3>
-          <p class="text-xs text-amber-800 font-medium mt-1">Konfigurasi URL Webhook Google Apps Script, ambang batas, dan dataset.</p>
+          <p class="text-xs text-amber-800 font-medium mt-1">Konfigurasi URL Webhook Google Apps Script, nama season, perhitungan PI, dan ambang batas.</p>
         </div>
 
         ${(() => {
@@ -3169,21 +3209,6 @@ ${domAxis}
           </div>
           <p class="text-[11px] text-amber-800 mt-3">Cadangan Otomatis Server: server menyimpan 40 salinan terbaru sebelum aksi penting. Bila data rusak atau salah hapus, pilih salinan lalu pulihkan di sini (kata sandi paksa dan FINAL). PIN semua pemain kembali ke bawaan.</p>
         </div>
-
-        <div class="bg-white rounded-[26px] p-4 sm:p-6 shadow-card border border-domino-border">
-          <h4 class="font-black text-domino-black text-base mb-2">Manajemen Dataset</h4>
-          <p class="text-xs text-amber-800 font-medium mb-4">
-            Pilih apakah ingin menggunakan dataset [DEMO] lengkap untuk pengujian atau beralih ke data riil baru yang bersih.
-          </p>
-          <div class="flex flex-wrap gap-3">
-            <button onclick="app.confirmLoadDemo()" class="px-4 py-2.5 bg-domino-yellow hover:bg-amber-300 text-amber-950 font-black text-xs rounded-2xl border border-amber-400">
-              🧪 Muat Ulang Dataset [DEMO]
-            </button>
-            <button onclick="app.switchToRealDataConfirm()" class="px-4 py-2.5 bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-200 font-black text-xs rounded-2xl">
-              🧹 Beralih ke Data Asli (Kosong)
-            </button>
-          </div>
-        </div>
       </div>
     `;
   }
@@ -3323,28 +3348,6 @@ ${domAxis}
         this.render();
       }
     });
-  }
-
-  async confirmLoadDemo() {
-    const ok = await this.askFinal('Muat dataset DEMO', 'Seluruh data yang ada sekarang, termasuk data asli, akan DIGANTI dengan data contoh. Riwayat perubahan tetap tersimpan.');
-    if (!ok) return;
-    const res = await this.cmd('load_demo', {}, { confirm: 'FINAL' });
-    if (!res.ok) { this.showError(res); return; }
-    try { localStorage.removeItem('domino_season'); } catch (e) { /* abaikan */ }
-    this.applyServerState({ ...this.state, players: this.state.players });
-    this.notify('Data [DEMO] berhasil dimuat!');
-    this.render();
-  }
-
-  async switchToRealDataConfirm() {
-    const ok = await this.askFinal('Beralih ke Data Asli', 'Seluruh data yang ada sekarang (game, sesi, season, arsip) akan DIHAPUS dan dimulai dari nol. PIN pemain ikut direset.');
-    if (!ok) return;
-    const res = await this.cmd('reset_real', {}, { confirm: 'FINAL' });
-    if (!res.ok) { this.showError(res); return; }
-    try { localStorage.removeItem('domino_season'); } catch (e) { /* abaikan */ }
-    this.notify('✅ Mode Data Asli aktif! Anda dapat mulai menginput game riil.');
-    await this.loadState(true);
-    this.render();
   }
 
   openScriptGuideModal() {

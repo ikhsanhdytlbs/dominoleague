@@ -146,7 +146,7 @@ Semua baris harus **PASS**. Perhatikan khususnya baris `RLS: kunci publik TIDAK 
 1. Buka situs, masuk dengan **PIN bawaan**: `0001` = pemain `PL01`, `0002` = `PL02`, dan seterusnya.
 2. **Segera** ubah PIN tiap pemain menjadi PIN sendiri (chip nama di kanan atas > Ubah PIN). Ingat: alamat situs publik, dan PIN bawaan mudah ditebak.
 3. Ubah nama pemain bawaan menjadi nama sebenarnya (Data Pemain > ✏️).
-4. Bila tadi tidak memakai `INITIAL_DATA=real` dan layar menampilkan data [DEMO]: **Pengaturan > Beralih ke Data Asli**.
+4. Bila tadi tidak memakai `INITIAL_DATA=real` dan layar menampilkan data [DEMO]: tombol "Beralih ke Data Asli" sudah dihapus dari aplikasi (agar data tidak hilang tanpa sengaja). Pasang `INITIAL_DATA=real` sebelum pemakaian pertama, atau minta bantuan untuk menjalankan perintah `reset_real` dengan kata sandi paksa.
 
 ### Memindahkan data lama
 
