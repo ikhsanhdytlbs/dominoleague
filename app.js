@@ -2111,25 +2111,25 @@ ${domAxis}
     const mouth = cheer
       ? `<path d="M46 75 Q60 98 74 75 Z" fill="#7f1d1d" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/><ellipse cx="60" cy="87" rx="7" ry="3.5" fill="#fb7185"/>`
       : `<path d="M52 78 Q60 84 68 78" fill="none" stroke="${ink}" stroke-width="3.5" stroke-linecap="round"/>`;
-    const hand = (x, y) => `<circle cx="${x}" cy="${y}" r="6.5" fill="#fde047" stroke="${ink}" stroke-width="2.5"/>`;
+    const hand = (x, y) => `<circle class="mv-limb" cx="${x}" cy="${y}" r="6.5" fill="#fde047" stroke="${ink}" stroke-width="2.5"/>`;
     const arms = cheer
-      ? `<g class="mvp-arm-l"><path d="M34 60 Q22 54 15 36" fill="none" stroke="${ink}" stroke-width="5.5" stroke-linecap="round"/>${hand(14, 33)}</g>
-         <g class="mvp-arm-r"><path d="M86 60 Q98 54 105 36" fill="none" stroke="${ink}" stroke-width="5.5" stroke-linecap="round"/>${hand(106, 33)}</g>`
-      : `<path d="M34 62 Q24 74 22 88" fill="none" stroke="${ink}" stroke-width="5.5" stroke-linecap="round"/>${hand(22, 91)}
-         <path d="M86 62 Q96 74 98 88" fill="none" stroke="${ink}" stroke-width="5.5" stroke-linecap="round"/>${hand(98, 91)}`;
+      ? `<g class="mvp-arm-l"><path class="mv-limb" d="M34 60 Q22 54 15 36" fill="none" stroke="${ink}" stroke-width="5.5" stroke-linecap="round"/>${hand(14, 33)}</g>
+         <g class="mvp-arm-r"><path class="mv-limb" d="M86 60 Q98 54 105 36" fill="none" stroke="${ink}" stroke-width="5.5" stroke-linecap="round"/>${hand(106, 33)}</g>`
+      : `<path class="mv-limb" d="M34 62 Q24 74 22 88" fill="none" stroke="${ink}" stroke-width="5.5" stroke-linecap="round"/>${hand(22, 91)}
+         <path class="mv-limb" d="M86 62 Q96 74 98 88" fill="none" stroke="${ink}" stroke-width="5.5" stroke-linecap="round"/>${hand(98, 91)}`;
     const crown = cheer
-      ? `<g class="mvp-crown"><path d="M43 36 L46 20 L54 29 L60 15 L66 29 L74 20 L77 36 Z" fill="#facc15" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/><circle cx="60" cy="26" r="2.6" fill="#dc2626"/></g>`
+      ? `<g class="mvp-crown"><path class="mv-limb" d="M43 36 L46 20 L54 29 L60 15 L66 29 L74 20 L77 36 Z" fill="#facc15" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/><circle cx="60" cy="26" r="2.6" fill="#dc2626"/></g>`
       : `<text class="mvp-zzz" x="84" y="32" font-size="15" font-weight="900" fill="#b45309">z</text><text class="mvp-zzz z2" x="96" y="20" font-size="11" font-weight="900" fill="#b45309">z</text>`;
     return `
       <svg class="mvp-svg ${cheer ? '' : 'mvp-idle'}" viewBox="0 -12 120 142" width="112" height="132" role="img" aria-label="${cheer ? 'Karakter domino bersorak gembira' : 'Karakter domino tertidur'}">
         ${cheer ? confetti + star(12, 20, 's1') + star(108, 16, 's2') + star(104, 72, 's3') : ''}
         <ellipse class="mvp-shadow" cx="60" cy="124" rx="24" ry="4.5" fill="rgba(28,25,23,0.15)"/>
         <g class="mvp-char">
-          <path d="M50 96 L47 113" stroke="${ink}" stroke-width="6" stroke-linecap="round"/>
-          <path d="M70 96 L73 113" stroke="${ink}" stroke-width="6" stroke-linecap="round"/>
-          <ellipse cx="44" cy="116" rx="8" ry="4.5" fill="${ink}"/><ellipse cx="76" cy="116" rx="8" ry="4.5" fill="${ink}"/>
+          <path class="mv-limb" d="M50 96 L47 113" stroke="${ink}" stroke-width="6" stroke-linecap="round"/>
+          <path class="mv-limb" d="M70 96 L73 113" stroke="${ink}" stroke-width="6" stroke-linecap="round"/>
+          <ellipse class="mv-limb-fill" cx="44" cy="116" rx="8" ry="4.5" fill="${ink}"/><ellipse class="mv-limb-fill" cx="76" cy="116" rx="8" ry="4.5" fill="${ink}"/>
           ${arms}
-          <rect x="34" y="34" width="52" height="64" rx="13" fill="#fffbeb" stroke="${ink}" stroke-width="4"/>
+          <rect class="mv-limb" x="34" y="34" width="52" height="64" rx="13" fill="#fffbeb" stroke="${ink}" stroke-width="4"/>
           <line x1="40" y1="66" x2="80" y2="66" stroke="${ink}" stroke-width="3" stroke-linecap="round"/>
           ${eyes}
           <circle cx="41" cy="60" r="4.5" fill="#fda4af" opacity="0.75"/><circle cx="79" cy="60" r="4.5" fill="#fda4af" opacity="0.75"/>
